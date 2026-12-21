@@ -1,0 +1,28 @@
+MIT License
+
+Copyright (c) 2026 ziyang-c23
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+Scope and exceptions
+This MIT license covers the original guide and original teaching examples.
+External works cited in references/sources.md retain their own terms.
+PolyForm-Noncommercial-1.0.0 material is referenced for context only.
+references/wikipedia-signs-en-zh.md is excluded from MIT.
+英文维基百科贡献者 [Wikipedia:Signs of AI writing](https://en.wikipedia.org/w/index.php?oldid=1392665522) 与中文维基百科贡献者 [维基百科:AI生成文的特徵](https://zh.wikipedia.org/w/index.php?oldid=96170373) 编写原条目。ziyang-c23 对两版内容作了翻译、摘编、重排，并增加中文示例和交叉索引。整个索引文件按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。再分发请保留署名、来源和许可，标示修改，改编后按相同方式共享。
+Upstream MIT acknowledgments are included in NOTICE.

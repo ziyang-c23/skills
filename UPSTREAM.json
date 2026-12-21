@@ -1,0 +1,413 @@
+{
+  "skills": [
+    {
+      "name": "ask-matt",
+      "upstream_path": "skills/engineering/ask-matt",
+      "path": "skills/engineering/ask-matt",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "code-review",
+      "upstream_path": "skills/engineering/code-review",
+      "path": "skills/engineering/code-review",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "codebase-design",
+      "upstream_path": "skills/engineering/codebase-design",
+      "path": "skills/engineering/codebase-design",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "diagnosing-bugs",
+      "upstream_path": "skills/engineering/diagnosing-bugs",
+      "path": "skills/engineering/diagnosing-bugs",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "domain-modeling",
+      "upstream_path": "skills/engineering/domain-modeling",
+      "path": "skills/engineering/domain-modeling",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "grill-with-docs",
+      "upstream_path": "skills/engineering/grill-with-docs",
+      "path": "skills/engineering/grill-with-docs",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "implement",
+      "upstream_path": "skills/engineering/implement",
+      "path": "skills/engineering/implement",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "implement-spec",
+      "upstream_path": "skills/engineering/implement-spec",
+      "path": "skills/engineering/implement-spec",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "improve-codebase-architecture",
+      "upstream_path": "skills/engineering/improve-codebase-architecture",
+      "path": "skills/engineering/improve-codebase-architecture",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "maintain-decision-notes",
+      "upstream_path": ".agents/skills/maintain-decision-notes",
+      "path": "skills/engineering/maintain-decision-notes",
+      "modifications": [
+        "Bundle referenced resources and rewrite relative links",
+        "Preserve sibling skill references",
+        "Clarify optional upstream checker requirements; bundle notes_guard for decision notes"
+      ],
+      "repository": "https://github.com/WncFht/agent-maintenance",
+      "commit": "527af880f6feb0e352cae42b2c7601dc443b2b70"
+    },
+    {
+      "name": "maintain-docs",
+      "upstream_path": ".agents/skills/maintain-docs",
+      "path": "skills/engineering/maintain-docs",
+      "modifications": [
+        "Bundle referenced resources and rewrite relative links",
+        "Preserve sibling skill references",
+        "Clarify optional upstream checker requirements; bundle notes_guard for decision notes",
+        "SKILL.md: update link to writing/maintain-prose after categorization"
+      ],
+      "repository": "https://github.com/WncFht/agent-maintenance",
+      "commit": "527af880f6feb0e352cae42b2c7601dc443b2b70"
+    },
+    {
+      "name": "pr",
+      "upstream_path": "skills/engineering/pr",
+      "path": "skills/engineering/pr",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "prototype",
+      "upstream_path": "skills/engineering/prototype",
+      "path": "skills/engineering/prototype",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "research",
+      "upstream_path": "skills/engineering/research",
+      "path": "skills/engineering/research",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "retro",
+      "upstream_path": "skills/engineering/retro",
+      "path": "skills/engineering/retro",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "setup-matt-pocock-skills",
+      "upstream_path": "skills/engineering/setup-matt-pocock-skills",
+      "path": "skills/engineering/setup-matt-pocock-skills",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "tdd",
+      "upstream_path": "skills/engineering/tdd",
+      "path": "skills/engineering/tdd",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "to-spec",
+      "upstream_path": "skills/engineering/to-spec",
+      "path": "skills/engineering/to-spec",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "to-tickets",
+      "upstream_path": "skills/engineering/to-tickets",
+      "path": "skills/engineering/to-tickets",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "triage",
+      "upstream_path": "skills/engineering/triage",
+      "path": "skills/engineering/triage",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "wayfinder",
+      "upstream_path": "skills/engineering/wayfinder",
+      "path": "skills/engineering/wayfinder",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "wizard",
+      "upstream_path": "skills/engineering/wizard",
+      "path": "skills/engineering/wizard",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "chief-of-staff",
+      "upstream_path": "skills/in-progress/chief-of-staff",
+      "path": "skills/in-progress/chief-of-staff",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "claude-handoff",
+      "upstream_path": "skills/in-progress/claude-handoff",
+      "path": "skills/in-progress/claude-handoff",
+      "modifications": [
+        "SKILL.md: use project-local scratch directory"
+      ],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "loop-me",
+      "upstream_path": "skills/in-progress/loop-me",
+      "path": "skills/in-progress/loop-me",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "setup-ts-deep-modules",
+      "upstream_path": "skills/in-progress/setup-ts-deep-modules",
+      "path": "skills/in-progress/setup-ts-deep-modules",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "software-factory",
+      "upstream_path": "skills/in-progress/software-factory",
+      "path": "skills/in-progress/software-factory",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "writing-beats",
+      "upstream_path": "skills/in-progress/writing-beats",
+      "path": "skills/in-progress/writing-beats",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "writing-fragments",
+      "upstream_path": "skills/in-progress/writing-fragments",
+      "path": "skills/in-progress/writing-fragments",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "writing-shape",
+      "upstream_path": "skills/in-progress/writing-shape",
+      "path": "skills/in-progress/writing-shape",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "git-guardrails-claude-code",
+      "upstream_path": "skills/misc/git-guardrails-claude-code",
+      "path": "skills/misc/git-guardrails-claude-code",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "migrate-to-shoehorn",
+      "upstream_path": "skills/misc/migrate-to-shoehorn",
+      "path": "skills/misc/migrate-to-shoehorn",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "scaffold-exercises",
+      "upstream_path": "skills/misc/scaffold-exercises",
+      "path": "skills/misc/scaffold-exercises",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "setup-pre-commit",
+      "upstream_path": "skills/misc/setup-pre-commit",
+      "path": "skills/misc/setup-pre-commit",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "grill-me",
+      "upstream_path": "skills/productivity/grill-me",
+      "path": "skills/productivity/grill-me",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "grilling",
+      "upstream_path": "skills/productivity/grilling",
+      "path": "skills/productivity/grilling",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "handoff",
+      "upstream_path": "skills/productivity/handoff",
+      "path": "skills/productivity/handoff",
+      "modifications": [
+        "SKILL.md: use project-local scratch directory"
+      ],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "teach",
+      "upstream_path": "skills/productivity/teach",
+      "path": "skills/productivity/teach",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "to-questionnaire",
+      "upstream_path": "skills/productivity/to-questionnaire",
+      "path": "skills/productivity/to-questionnaire",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "wait-what",
+      "upstream_path": "skills/productivity/wait-what",
+      "path": "skills/productivity/wait-what",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "writing-for-agents",
+      "upstream_path": "skills/productivity/writing-for-agents",
+      "path": "skills/productivity/writing-for-agents",
+      "modifications": [],
+      "repository": "https://github.com/mattpocock/skills",
+      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e"
+    },
+    {
+      "name": "maintain-prose",
+      "upstream_path": ".agents/skills/maintain-prose",
+      "path": "skills/writing/maintain-prose",
+      "modifications": [
+        "Bundle referenced resources and rewrite relative links",
+        "Preserve sibling skill references",
+        "Clarify optional upstream checker requirements; bundle notes_guard for decision notes"
+      ],
+      "repository": "https://github.com/WncFht/agent-maintenance",
+      "commit": "527af880f6feb0e352cae42b2c7601dc443b2b70"
+    },
+    {
+      "name": "zh-academic-style",
+      "path": "skills/writing/zh-academic-style",
+      "origin": "Original Chinese guide and teaching examples by ziyang-c23. Method references are listed in references/sources.md.",
+      "modifications": [
+        "LICENSE: License original text and examples under MIT and isolate third-party terms",
+        "NOTICE: Credit consulted MIT projects with their notices",
+        "SKILL.md: Align guide and cross-references with revised editing workflow",
+        "references/rewrite-examples-and-dual-skill.md: Separate method references from original examples, replace D2-02 and D4-03 and simplify joint checks",
+        "references/sources.md: Distinguish bibliography from licensed content and document terms",
+        "references/standards-and-dimensions.md: Limit PolyForm project to bibliographic context and clarify verb usage"
+      ],
+      "snapshot_sha256": "277592143121ed56641cee0d2def51af7ad9df7a9d0664194f2ff9264f8f2c51",
+      "license": "MIT for original content. External references retain their own licenses. See LICENSE and NOTICE.",
+      "files": {
+        "LICENSE": "758a0c801ad56e33dfb0b92d84c157f50190926e2f29515995c5850fbe7aab00",
+        "NOTICE": "9dbaeccaac7e90aad73aedf714a9fc71eab505339a828be0e3f4f0e657d7f036",
+        "SKILL.md": "98c7846b7c074b9884558f4ebb8ffd3644a20e2512699b4d7e380b5250953ec4",
+        "references/precision.md": "74cf37cf0bc75671cf4d7ccac60fabd668221555bd36e5399be210d313ef5a13",
+        "references/rewrite-examples-and-dual-skill.md": "f2fe36d44000f6018c760725b01b3178c051d6a11372f9c76aaf7280007f0598",
+        "references/sources.md": "0ca14b548db5d5aaf8f46687f5b1bcb276164052c563f1222ce655b1f899485b",
+        "references/standards-and-dimensions.md": "be32aec02f633374f516b86256083ceaf85fa6a5ee84b750e29fcc838a7b6b89"
+      }
+    },
+    {
+      "name": "zh-deai-language",
+      "path": "skills/writing/zh-deai-language",
+      "origin": "Original Chinese guide and teaching examples by ziyang-c23. Method references are listed in references/sources.md.",
+      "modifications": [
+        "LICENSE: License original text and examples under MIT and isolate third-party terms",
+        "NOTICE: Credit consulted MIT projects with their notices",
+        "SKILL.md: Align guide and cross-references with revised editing workflow",
+        "references/lexicon.md: Replace narrative cues and contrast examples with original entries L092–L104",
+        "references/rewrite-protocol-and-guardrails.md: Replace inherited framework with independent evidence checks and joint editing instructions",
+        "references/sources.md: Distinguish bibliography from licensed content and document terms",
+        "references/wikipedia-signs-en-zh.md: Add contributors, permanent revisions, adaptation statement and CC BY-SA 4.0 terms",
+        "references/zh-deai-catalog.md: Replace inherited heuristics with original editorial questions and examples"
+      ],
+      "snapshot_sha256": "169d4e926ec3e118721350496beee72ccdde712d55d2c397f360bafc64cd362d",
+      "license": "MIT for original content. External references retain their own licenses. See LICENSE and NOTICE.",
+      "exceptions": {
+        "references/wikipedia-signs-en-zh.md": "CC-BY-SA-4.0, adapted from English and Chinese Wikipedia contributors, oldid=1392665522 and oldid=96170373"
+      },
+      "files": {
+        "LICENSE": "1b3c4664fdf9fd2e7f7a70bec185bd828d727efc9edb1d8871354d20af7122a8",
+        "NOTICE": "9b013eab5b4b5c4e867ec237f5c666fa541f1535e5b0dac6171e7eb50718ecf2",
+        "SKILL.md": "8bc07ffc2cd99f62ba96da213a5abd77395c6034cfa6975dd735ca76d5161f2e",
+        "references/cases.md": "4fcf65e0ce01b55124a7d12fb204519f7cff03403d85d8dea8b3cba3464407f4",
+        "references/lexicon.md": "fe53823941517411bad9fff1407063a0edd61ac4bc1d59c4a055f466c8ea08bc",
+        "references/rewrite-protocol-and-guardrails.md": "a5807ea1b039aaec1f6886453d00c0feb8d3bf299c5fa096c0908629576f90c4",
+        "references/sources.md": "612ccd0707452223f65e762e59bc78e9bbc520c837ee962899c244887c65f766",
+        "references/wikipedia-signs-en-zh.md": "f762aff96da516ba73762e4e186a2fe736eb1c7159b3d44575ee891831d5d6a8",
+        "references/zh-deai-catalog.md": "0ce53f5561b41cbf45da3d4309c26ba3cea8e14613eaa509ac889a1fbf38b6e0"
+      }
+    }
+  ],
+  "digest_algorithm": "snapshot_sha256 = SHA256(ASCII(concat(lowercase hex SHA256 of raw file bytes, sorted by relative POSIX path in UTF-8 byte order, no separators))). Includes LICENSE, NOTICE and hidden files."
+}
