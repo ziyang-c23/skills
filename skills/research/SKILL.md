@@ -1,6 +1,6 @@
 ---
 name: research
-description: Researches external claims, API specs, rate limits, open-source tools, papers, code, community feedback and regulatory filings. Covers cross-platform comparisons, full-text checks, BibTeX citation audits and cited Markdown reports (全网调研、论文文献检索、多平台资料搜集、引用核验). Excludes quick web lookups (search_web), 1-3-25 decision pages and publishing (neon-brief), local debugging and prose edits.
+description: Researches external claims, API specs, rate limits, open-source tools, arXiv papers, code, HN and Bluesky feedback, SEC EDGAR filings and Federal Register notices. Covers cross-platform comparisons, full-text checks, BibTeX citation audits and cited Markdown reports (全网调研、论文文献检索、多平台资料搜集、引用核验). Excludes quick web lookups (search_web), 1-3-25 decision pages and publishing (neon-brief), local debugging and prose edits.
 ---
 
 # Research

@@ -14,8 +14,8 @@ A citation here gives no permission to republish articles, hosted data or genera
 | --- | --- | --- | --- |
 | SRC-001 | [Anthropic multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) for search budgets and citation review | 2026-12-22 | Article. No open license verified. |
 | SRC-002 | [Anthropic skills](https://github.com/anthropics/skills) for package layout | 2026-12-22 | Apache-2.0 examples. Check the selected skill's notice. |
-| SRC-003 | [Agent Skills overview](https://agentskills.io) for discovery | 2026-12-22 | Apache-2.0 for the [standard repository](https://github.com/agentskills/agentskills). |
-| SRC-004 | [Agent Skills specification](https://agentskills.io/specification) for frontmatter and relative paths | 2026-12-22 | Apache-2.0 for the standard repository. |
+| SRC-003 | [Agent Skills overview](https://agentskills.io) for discovery | 2026-12-22 | [Documentation CC BY 4.0, code Apache-2.0](https://github.com/agentskills/agentskills#license). |
+| SRC-004 | [Agent Skills specification](https://agentskills.io/specification) for frontmatter and relative paths | 2026-12-22 | CC BY 4.0 for the specification. |
 | SRC-005 | [OpenAI deep research](https://openai.com/index/introducing-deep-research/) for evidence reporting | 2026-12-22 | Article. No open license verified. |
 | SRC-006 | [STORM paper](https://arxiv.org/abs/2402.14207) for alternative perspectives | 2026-12-22 | [arXiv nonexclusive distribution license](https://arxiv.org/licenses/nonexclusive-distrib/1.0/). |
 

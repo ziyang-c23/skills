@@ -11,13 +11,15 @@
 - [zh-deai-language](skills/zh-deai-language/SKILL.md) — 润色中文，保留原意和作者语气。
 - [zh-academic-style](skills/zh-academic-style/SKILL.md) — 校订学术中文，核对术语与证据边界。
 
-Research & Discovery and Software Engineering skills are still under revision. They will move here as they become ready.
+### Research & Discovery
 
-## In Progress / 待整理技能池（41 套）
+- [research](skills/research/SKILL.md) — Compare primary sources, check citations and report evidence gaps.
+
+## In Progress / 待整理技能池（40 套）
 
 ### Research & Discovery
 
-[research](in-progress/research/SKILL.md) · [grill-me](in-progress/grill-me/SKILL.md) · [grilling](in-progress/grilling/SKILL.md) · [grill-with-docs](in-progress/grill-with-docs/SKILL.md) · [to-questionnaire](in-progress/to-questionnaire/SKILL.md) · [to-spec](in-progress/to-spec/SKILL.md) · [to-tickets](in-progress/to-tickets/SKILL.md) · [domain-modeling](in-progress/domain-modeling/SKILL.md)
+[grill-me](in-progress/grill-me/SKILL.md) · [grilling](in-progress/grilling/SKILL.md) · [grill-with-docs](in-progress/grill-with-docs/SKILL.md) · [to-questionnaire](in-progress/to-questionnaire/SKILL.md) · [to-spec](in-progress/to-spec/SKILL.md) · [to-tickets](in-progress/to-tickets/SKILL.md) · [domain-modeling](in-progress/domain-modeling/SKILL.md)
 
 ### Software Engineering
 
@@ -52,6 +54,7 @@ fi
 
 [来源清单 / Provenance](UPSTREAM.json) records revisions and local edits.
 39 skills come from [Matt Pocock](https://github.com/mattpocock/skills) under the [MIT license](LICENSE).
+[Research attribution](skills/research/NOTICE) covers Matt Pocock’s original brief and retrieval methods from Dabao-Team/lineage.
 The three maintain-* skills come from [agent-maintenance](https://github.com/WncFht/agent-maintenance) and retain their own MIT notices.
 子目录许可优先。The local license in each skill takes precedence.
 
