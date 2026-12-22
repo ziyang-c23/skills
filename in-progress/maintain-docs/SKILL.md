@@ -19,4 +19,4 @@ description: 编写、重组或审计 README、教程、参考文档与实验报
 
 交付前把当前接口、设计理由、研究结果和执行流水分配到各自位置；先迁入独有内容，再缩减旧处并修复导航和锚点。按[篇幅规则](resources/.agents/references/document-budgets.md)处理硬超限与软提示，不做重复检测或按比例删字。
 
-按 [maintain-prose](../../writing/maintain-prose/SKILL.md) 做句级审阅，再执行目标已有文档检查、示例验证和 diff 检查。需要长期理由时使用 [maintain-decision-notes](../maintain-decision-notes/SKILL.md)。报告实际范围、未核验断言和运行过的命令。
+按 [maintain-prose](../maintain-prose/SKILL.md) 做句级审阅，再执行目标已有文档检查、示例验证和 diff 检查。需要长期理由时使用 [maintain-decision-notes](../maintain-decision-notes/SKILL.md)。报告实际范围、未核验断言和运行过的命令。

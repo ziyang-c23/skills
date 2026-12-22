@@ -1,14 +1,14 @@
-# Skill mechanics and hosts · 技能封装与宿主
+# Skill mechanics and hosts
 
-先判定谁能发现入口。打包查 Portable core，调用与拆分查 Invocation，移植查 Core–Adapter。
+Identify who can discover the skill. Check packaging, invocation and host behavior separately.
 
-## Portable core / 通用核心
+## Portable core
 
 Use a directory named for the skill. Put YAML between two lines of three hyphens at the top of SKILL.md.
 For portable names use 1–64 lowercase ASCII letters, digits and single internal hyphens. Match the directory exactly.
 Write a nonblank description of 1–1024 characters. Name the capability, triggering requests and likely near misses.
 Describe it in third person. A workflow summary can invite action before the body loads.
-用真实请求中的动词与对象写描述。反例应与目标任务相近，例如“执行迁移”和“审计迁移指令”。
+Use real request verbs and objects. Contrast close cases such as running a migration and auditing migration instructions.
 
 The minimal pair is name and description. Optional fields include license, compatibility (up to 500 characters),
 metadata (string pairs) and experimental allowed-tools. Check support before relying on extensions.
@@ -16,7 +16,7 @@ Keep executable helpers in scripts/, branch guidance in references/ and template
 Link resources directly from the entry with relative paths. Give long guides a contents list.
 Treat fewer than 500 lines and about 5,000 body tokens as planning targets. Measure the actual host budget separately.
 
-## Invocation / 谁发起
+## Invocation
 
 | Need | Choice | Verify |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ Pair it with a request that stays at the old entry. If both need the same steps,
 When manual names exceed recall, provide a manual **router skill**. Return the matching name, condition and next action.
 If two match, ask the distinguishing question. A hint cannot authorize or launch a manual-only action.
 
-## Core–Adapter / 宿主适配
+## Core–Adapter
 
 Keep common decisions in Markdown. Isolate switches in target-specific configuration or generated editions.
 Confirm these examples against the installed host. Mark unavailable behavior unknown.
@@ -46,5 +46,5 @@ Confirm these examples against the installed host. Mark unavailable behavior unk
 - Cursor — test a matching and nonmatching path for rule globs before adding a semantic trigger.
 - Hosts listing only names, descriptions and paths — verify the path opens and the body is actually read.
 
-中文首次定名配常用英文术语，之后沿用同一词形。中英用例应落到同一动作、例外与停点。
+In Chinese editions, choose a consistent term for each established English concept. Test that requests in either language reach the same action, exception and stop condition.
 Count non-whitespace characters, lines and UTF-8 bytes separately. English word counts miss Chinese density.

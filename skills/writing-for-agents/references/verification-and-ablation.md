@@ -1,4 +1,4 @@
-# Verification and ablation · 验证与消融
+# Verification and ablation
 
 Choose checks by the decision that changed. Keep a baseline, candidate, identical inputs and a failure signal.
 Record artifact version, model and host where applicable, observations, limitations and remaining risk.
@@ -17,7 +17,7 @@ Write expected decisions before testing. A compact bilingual set can use six pos
 Cover each branch, both languages and adjacent skills. For mixed tasks score the selected portion separately.
 Expose only discovery metadata and realistic competitors in a clean session. Observe actual selection and resource reads.
 Count hits over positives and false activations over negatives. Preserve misses, tune one pointer and rerun held-out prompts.
-仅凭文字判断时逐例记预期、推演结果和理由。不能据此声称实测召回率或误触率。
+For a desk check, record each expectation, prediction and reason. Reserve recall and false activation rates for observed runs.
 
 ## L2 · Behavior and No-op ablation
 
@@ -31,16 +31,16 @@ For behavioral evidence repeat each condition in fresh contexts, for example thr
 Use a known consequential omission as a control. If the test cannot detect it, improve the test.
 A stable redundant sentence can be cut whole. Treat small or inconclusive samples as candidates only.
 Do not retire a binding rule on model behavior alone. Identify its authorized successor and check every exception.
-静态删句只能证明文本覆盖的变化。区分重复命题、疑似默认行为和经实跑观察的差异。
+Static deletion shows only changes in textual coverage. Distinguish duplicate claims, suspected defaults and measured differences.
 
 ## L3 · Model or host change
 
 Replay saved cases on the new target. Check visible metadata, explicit invocation, effective scope and resource access.
 Recheck leading words and costly workarounds against changed defaults. Keep preference and safety obligations intact.
 
-## Bounded self-audit / 有界自举
+## Bounded self-audit
 
 Freeze the draft. Account for every line including metadata, references and adapters.
 Map each to a decision, evidence or structural purpose. Track pointer, load, placement, completion, wording and pruning findings.
-逐项写位置、影响、修法、验法，固定相同请求和对照。修订后复测一次，记录剩余缺口并停止。
+Record location, impact, fix and verification for each finding. Revise and retest once with the same requests and controls. Record remaining gaps and stop.
 Separate static results, author reasoning and independent observations. A self-check cannot supply independent approval.
