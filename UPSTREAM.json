@@ -474,8 +474,8 @@
         "SKILL.md": "98c7846b7c074b9884558f4ebb8ffd3644a20e2512699b4d7e380b5250953ec4",
         "references/precision.md": "74cf37cf0bc75671cf4d7ccac60fabd668221555bd36e5399be210d313ef5a13",
         "references/rewrite-examples-and-dual-skill.md": "f2fe36d44000f6018c760725b01b3178c051d6a11372f9c76aaf7280007f0598",
-        "references/sources.md": "0ca14b548db5d5aaf8f46687f5b1bcb276164052c563f1222ce655b1f899485b",
-        "references/standards-and-dimensions.md": "be32aec02f633374f516b86256083ceaf85fa6a5ee84b750e29fcc838a7b6b89"
+        "references/sources.md": "c463167e4300d46a7317eefe2ef26b23654a39d093278356101323e3a2146ff2",
+        "references/standards-and-dimensions.md": "38a6b6c2a713e04acdc5bbef63edec829eb0bb0d20aee10906dedabfb8234c2c"
       },
       "status": "active",
       "category": "Writing & Documentation"
@@ -506,7 +506,7 @@
         "references/cases.md": "4fcf65e0ce01b55124a7d12fb204519f7cff03403d85d8dea8b3cba3464407f4",
         "references/lexicon.md": "fe53823941517411bad9fff1407063a0edd61ac4bc1d59c4a055f466c8ea08bc",
         "references/rewrite-protocol-and-guardrails.md": "a5807ea1b039aaec1f6886453d00c0feb8d3bf299c5fa096c0908629576f90c4",
-        "references/sources.md": "612ccd0707452223f65e762e59bc78e9bbc520c837ee962899c244887c65f766",
+        "references/sources.md": "a31d89d1ca323dddc501f12047e5f5760d0301c6df40e3ca564b1aee671e80f6",
         "references/wikipedia-signs-en-zh.md": "f762aff96da516ba73762e4e186a2fe736eb1c7159b3d44575ee891831d5d6a8",
         "references/zh-deai-catalog.md": "0ce53f5561b41cbf45da3d4309c26ba3cea8e14613eaa509ac889a1fbf38b6e0"
       },
