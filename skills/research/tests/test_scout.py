@@ -1,6 +1,7 @@
 """Network-free contract checks for scout."""
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -116,9 +117,9 @@ class Contracts(unittest.TestCase):
     def test_exit_guidance(self):
         body = (Path(__file__).resolve().parents[1] / "SKILL.md").read_text()
         rows = {
-            int(line[7]): line.lower()
+            int(line[9]): line.lower()
             for line in body.splitlines()
-            if line.startswith("| Exit ")
+            if line.startswith("- **Exit ")
         }
         self.assertEqual(set(rows), {0, 2, 3, 4})
         self.assertIn("missing keys", rows[4])
@@ -635,7 +636,7 @@ class Contracts(unittest.TestCase):
         self.assertEqual(metadata.splitlines()[1], "name: research")
         description = metadata.split("description: ", 1)[1].strip()
         self.assertLessEqual(len(description), 600)
-        self.assertEqual(len(re.findall(r"[\u3400-\u9fff]+", description)), 6)
+        self.assertEqual(len(re.findall(r"[\u3400-\u9fff]+", description)), 5)
         cjk = r"[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]"
         self.assertNotRegex(body, cjk)
         self.assertNotRegex((root / "agents/openai.yaml").read_text(), cjk)
@@ -643,27 +644,67 @@ class Contracts(unittest.TestCase):
         refs = root / "references"
         files = list(refs.glob("*.md"))
         self.assertEqual(len(files), 5)
+        self.assertEqual(root.name, "research")
+        self.assertIn("$research", (root / "agents/openai.yaml").read_text())
+        self.assertIn("MIT License", (root / "LICENSE").read_text())
+        self.assertIn("Predecessor", (root / "NOTICE").read_text())
+        steps = re.split(r"^## (\d+) · ", body, flags=re.MULTILINE)
+        self.assertEqual(steps[1::2], list("012345"))
+        for step in steps[2::2]:
+            self.assertEqual(step.count("\nDone when "), 1)
         for file in files:
-            text = file.read_text()
-            self.assertNotRegex(text, cjk)
-            self.assertNotRegex(text, r"\]\((?!https?://|#)")
-            self.assertRegex(
-                body, r"\]\(references/" + re.escape(file.name) + r"(?:#[-a-z0-9]+)?\)"
-            )
-        catalog = (refs / "sources.md").read_text()
-        self.assertIn("Snapshot for every row — 2026-12-22", catalog)
-        self.assertEqual(
-            re.findall(r"^## ([A-G]) ", catalog, re.MULTILINE), list("ABCDEFG")
-        )
+            self.assertNotRegex(file.read_text(), cjk)
+            path = f"references/{file.name}"
+            if file.name == "sources.md":
+                self.assertIn(f"]({path})", body)
+                continue
+            for title in re.findall(r"^## (.+)$", file.read_text(), re.MULTILINE):
+                anchor = title.lower().replace(" ", "-")
+                self.assertIn(f"]({path}#{anchor})", body)
+        for file in [root / "SKILL.md", *files]:
+            doc = file.read_text()
+            links = re.findall(r"\]\(([^\s]+?)\)", doc)
+            self.assertEqual(len(links), doc.count("]("))
+            for link in links:
+                if link.startswith("https://"):
+                    continue
+                path, sep, fragment = link.partition("#")
+                target = (file.parent / path).resolve() if path else file
+                self.assertTrue(target.is_relative_to(root) and target.is_file(), link)
+                if sep:
+                    headings = re.findall(
+                        r"^##+ (.+)$", target.read_text(), re.MULTILINE
+                    )
+                    anchors = [h.lower().replace(" ", "-") for h in headings]
+                    self.assertEqual(anchors.count(fragment), 1, link)
+
+    def test_source_catalog(self):
+        import re
+
+        root = Path(__file__).resolve().parents[1]
+        catalog = (root / "references/sources.md").read_text()
+        self.assertTrue(catalog.startswith("# Sources & prior art\n"))
+        self.assertIn("Snapshot date for every entry — 2026-12-22", catalog)
+        self.assertNotRegex(catalog, r"(?m)^\s*\||\]\(#|^## [A-Z] ")
+        groups = catalog.split("\n## ")[1:]
+        self.assertEqual(len(groups), 7)
+        for group in groups:
+            self.assertRegex(group, r"^[^\n]+\n\n[^\n]+\.\n\n- SRC-")
         rows = re.findall(
-            r"^\| SRC-(\d{3}) \| \[.+?\]\((https://[^\s]+)\) \| ([^|\n]+) \| ([^|\n]+) \|$",
+            r"^- (SRC-\d{3}) (\[.+?\]\((https://[^\s]+)\)) — ([^|\n]+)$",
             catalog,
             re.MULTILINE,
         )
-        self.assertEqual([int(row[0]) for row in rows], list(range(1, 91)))
-        self.assertEqual(len({row[1] for row in rows}), 90)
-        for _, _, rights, use in rows:
-            self.assertTrue(rights.strip() and use.strip())
+        ids = [f"SRC-{i:03}" for i in range(1, 91)]
+        self.assertEqual(re.findall(r"SRC-\d+", catalog), ids)
+        self.assertEqual([row[0] for row in rows], ids)
+        self.assertEqual(len({row[2] for row in rows}), 90)
+        # Pin each ID, linked title and license to the 2026-12-22 snapshot.
+        snapshot = "\n".join(f"{key} {link} {rights}" for key, link, _, rights in rows)
+        self.assertEqual(
+            hashlib.sha256(snapshot.encode()).hexdigest(),
+            "9cacfc999400a0485d90f7d4bf3ca11ddbc8aead7ffc2b1dadcd2b89f5c8bcf0",
+        )
         for project in (
             "anthropics/skills",
             "agentskills/agentskills",

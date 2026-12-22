@@ -1,19 +1,13 @@
 # Verification and citations
 
-- [Evidence tiers](#evidence-tiers)
-- [Certainty](#certainty)
-- [Publication status](#publication-status)
-- [Full-text extraction](#full-text-extraction)
-- [Cite-check rules](#cite-check-rules)
+Match each claim to a passage and each citation to the work it identifies.
 
 ## Evidence tiers
 
-| Tier | Material | Supports |
-| --- | --- | --- |
-| T1 | Official specification, original paper, tagged source or filing | Exact claims within the cited version and scope |
-| T2 | Peer review, reproducible benchmark or independent replication | Confidence and limits under the stated conditions |
-| T3 | Engineering blog or community discussion | Attributed experience and candidate failure modes |
-| T4 | Snippet, abstract or secondary summary | Leads for further checking |
+- **T1** — Official specification, original paper, tagged source or filing supports exact claims within the cited version and scope.
+- **T2** — Peer review, reproducible benchmark or independent replication supports confidence and limits under the stated conditions.
+- **T3** — Engineering blog or community discussion supports attributed experience and candidate failure modes.
+- **T4** — Snippet, abstract or secondary summary supports leads for further checking.
 
 Locate the original for each material claim. Record disagreements with dates and versions.
 An official announcement can establish what was announced. Test performance claims independently.
@@ -25,11 +19,9 @@ Use question-specific evidence levels in the spirit of OCEBM (SRC-026).
 A release note can establish the announced version. A comparative effect needs a controlled experiment.
 For grey literature record editorial control and retrievability separately (Garousi, SRC-017).
 
-| Grey tier | Examples | Check |
-| --- | --- | --- |
-| First | Institutional white paper or technical report | Named authors, methods and archived edition |
-| Second | Annual report, presentation or project release notes | Issuer, revision and independent checks on promotional claims |
-| Third | Blog, forum post or informal exchange | Original author and context, then seek reproducible evidence |
+- **First** — Institutional white paper or technical report. Check named authors, methods and archived edition.
+- **Second** — Annual report, presentation or project release notes. Check issuer, revision and independent checks on promotional claims.
+- **Third** — Blog, forum post or informal exchange. Check original author and context, then seek reproducible evidence.
 
 ## Certainty
 
@@ -37,13 +29,11 @@ Use a GRADE-inspired judgment per outcome (SRC-027). This compact assessment can
 Start with the strongest relevant design. Give matched independent replication more weight than indirect testimony.
 Record every serious limitation and explain how it changes the conclusion.
 
-| Downgrade | Example | Check before retaining confidence |
-| --- | --- | --- |
-| Risk of bias | Vendor chose all baselines | Independent matched comparison |
-| Inconsistency | Replications disagree | Comparable protocol and versions |
-| Indirectness | Other hardware or dataset | Target workload evidence |
-| Imprecision | Tiny sample or missing denominator | Counts and uncertainty interval |
-| Publication bias | Only successful cases published | Registered outcomes and null findings |
+- **Risk of bias** — Vendor chose all baselines. Check for independent matched comparison.
+- **Inconsistency** — Replications disagree. Check for comparable protocol and versions.
+- **Indirectness** — Other hardware or dataset. Check for target workload evidence.
+- **Imprecision** — Tiny sample or missing denominator. Check for counts and uncertainty interval.
+- **Publication bias** — Only successful cases published. Check for registered outcomes and null findings.
 
 Use High for robust direct support, Moderate when a limitation may change the estimate,
 Low when substantial uncertainty remains and Very Low when the direction itself is uncertain.
@@ -65,12 +55,10 @@ Inspect tried, extractor, char_count and truncated in JSON.
 Papers and Hub cards must exceed 2,000 characters before clipping. GitHub accepts short nonempty files. Length alone cannot prove completeness.
 Check the heading, version, passage boundaries and whether the extract includes the relevant table.
 
-| Identifier | Attempt order |
-| --- | --- |
-| arXiv | HTML, optional arxiv and scholar readers, then abstract metadata |
-| DOI | Look for an open copy via Europe PMC, OpenAlex or Crossref. Try PMC XML or open HTML, optional scholar and unpaywall readers, then available abstract. |
-| GitHub | README and latest release notes. Inspect the tagged code separately. |
-| HF | Raw model, dataset or space card on main. Record the revision independently. |
+- **arXiv** — HTML, optional arxiv and scholar readers, then abstract metadata.
+- **DOI** — Look for an open copy via Europe PMC, OpenAlex or Crossref. Try PMC XML or open HTML, optional scholar and unpaywall readers, then available abstract.
+- **GitHub** — README and latest release notes. Inspect the tagged code separately.
+- **HF** — Raw model, dataset or space card on main. Record the revision independently.
 
 The default cap is 80,000 characters. Set `--max-chars` up to 200,000.
 Optional readers receive `--last-page` with a default of 60.
@@ -103,14 +91,12 @@ Use a list of author names or a BibTeX string with case-insensitive AND separato
 5. For web-only references check the page title or reachability over public HTTPS.
    Redirects and private destinations require separate review.
 
-| State | Interpretation and action |
-| --- | --- |
-| verified | Supplied metadata matched. Check the passage separately. |
-| web | A page responded. Inspect its content and provenance. |
-| unchecked | Evidence insufficient. Retry only after the restriction clears. |
-| mismatch | Inspect conflicting fields and versions before suggesting a correction. |
-| unresolved | No qualifying match in the responding indexes. Report their scope. |
-| missing | A cited key lacks a bibliography entry. Reconcile the input. |
+- **verified** — Supplied metadata matched. Check the passage separately.
+- **web** — A page responded. Inspect its content and provenance.
+- **unchecked** — Evidence insufficient. Retry only after the restriction clears.
+- **mismatch** — Inspect conflicting fields and versions before suggesting a correction.
+- **unresolved** — No qualifying match in the responding indexes. Report their scope.
+- **missing** — A cited key lacks a bibliography entry. Reconcile the input.
 
 For a suspected DOI mismatch compare title, first author and year with the registration and publisher.
 For arXiv compare revision dates before treating a later publication year as an error.

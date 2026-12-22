@@ -1,7 +1,5 @@
 # Report contracts
 
-[Fact](#a-fact-or-specification) · [Comparison](#b-comparison) · [Review](#c-literature-review) · [Audit](#d-citation-audit) · [Health](#source-health) · [Gate](#delivery-gate) · [Handoff](#handoff)
-
 Use one primary layout. For mixed requests add only the fields needed for the second decision.
 Replace every placeholder. Record an unavailable field with a reason when it matters to interpretation.
 End each layout with source health and the highest-priority open question.
@@ -11,9 +9,8 @@ End each layout with source health and the highest-priority open question.
 Start with an answer qualified by applicable version, date checked, jurisdiction or account tier.
 Identify the unit and denominator. Separate a documented rule from an observed response.
 
-| Atomic claim | Primary URL or ID | Section and revision | Countercheck | Verdict |
-| --- | --- | --- | --- | --- |
-| Applicable rule | Issuing authority | Exact paragraph | Exception or change notice | Verified, conflicted or unverified |
+For each atomic claim give the primary URL or ID, issuing authority, exact paragraph and revision,
+an exception or change notice as a countercheck, and a verdict of Verified, Conflicted or Unverified.
 
 Describe the exception that would change the answer.
 For a quota distinguish shared from dedicated capacity and identify the time window.
@@ -43,16 +40,14 @@ State whether coverage supports the requested scope and which limits prevented e
 
 Use this compact audit trail for reproducibility. Report any missing elements of a requested formal review.
 
-| Field | Required detail |
-| --- | --- |
-| Eligibility | Question, inclusion and exclusion criteria, language, dates and study designs |
-| Search | Database and interface, profile, run date, public query as executed and filters |
-| Expansion | Seeds, direction, rounds and incremental yield |
-| Deduplication | Identifiers, version decisions and duplicate count |
-| Screening | Retrieved records, unique records screened and exclusions by reason |
-| Retrieval | Reports sought, inaccessible reports and full texts assessed |
-| Inclusion | Full-text exclusions by reason, reports included and distinct study count |
-| Stopping | Saturation evidence or budget ceiling and remaining coverage gaps |
+- **Eligibility** — Question, inclusion and exclusion criteria, language, dates and study designs.
+- **Search** — Database and interface, profile, run date, public query as executed and filters.
+- **Expansion** — Seeds, direction, rounds and incremental yield.
+- **Deduplication** — Identifiers, version decisions and duplicate count.
+- **Screening** — Retrieved records, unique records screened and exclusions by reason.
+- **Retrieval** — Reports sought, inaccessible reports and full texts assessed.
+- **Inclusion** — Full-text exclusions by reason, reports included and distinct study count.
+- **Stopping** — Saturation evidence or budget ceiling and remaining coverage gaps.
 
 Check that retrieved minus duplicates equals screened.
 Screened minus early exclusions gives reports sought when each remaining record represents one report.
