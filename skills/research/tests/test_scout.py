@@ -41,9 +41,15 @@ def opts(**kw):
 
 def obs(n="arxiv", rank=1, **kw):
     data = s.record(
-        "Long title about retrieval systems", "https://example.org/" + n, "2024", authors=["John Chen"], **kw
+        "Long title about retrieval systems",
+        "https://example.org/" + n,
+        "2024",
+        authors=["John Chen"],
+        **kw,
     )
-    return s.SearchObservation("test", source=n, platform_group="academic", raw_rank=rank, **data)
+    return s.SearchObservation(
+        "test", source=n, platform_group="academic", raw_rank=rank, **data
+    )
 
 
 class Contracts(unittest.TestCase):
@@ -51,9 +57,13 @@ class Contracts(unittest.TestCase):
         for d in (s.cooling, s.strikes, s.last):
             d.clear()
         s.clock.end = s.time.monotonic() + 100
-        self.open = self.enterContext(patch.object(s.http, "build_opener")).return_value.open
+        self.open = self.enterContext(
+            patch.object(s.http, "build_opener")
+        ).return_value.open
         self.enterContext(
-            patch.object(s.socket, "getaddrinfo", return_value=[(0, 0, 0, 0, ("127.0.0.1", 443))])
+            patch.object(
+                s.socket, "getaddrinfo", return_value=[(0, 0, 0, 0, ("127.0.0.1", 443))]
+            )
         )
         self.enterContext(patch.object(s.shutil, "which", return_value=None))
         self.run_cli = self.enterContext(patch.object(s.subprocess, "run"))
@@ -70,15 +80,25 @@ class Contracts(unittest.TestCase):
         fixtures = {
             "openalex": {
                 "results": [
-                    {**paper, "id": paper["url"], "abstract_inverted_index": {"beta": [1], "alpha": [0]}}
+                    {
+                        **paper,
+                        "id": paper["url"],
+                        "abstract_inverted_index": {"beta": [1], "alpha": [0]},
+                    }
                 ]
             },
             "crossref": {
-                "message": {"items": [{"title": ["test"], "URL": paper["url"], "DOI": "10.1234/X"}]}
+                "message": {
+                    "items": [
+                        {"title": ["test"], "URL": paper["url"], "DOI": "10.1234/X"}
+                    ]
+                }
             },
             "semantic-scholar": {"data": [paper]},
             "hf-papers": [{"paper": paper}],
-            "openreview": {"notes": [{"id": "note", "content": {"title": {"value": "test"}}}]},
+            "openreview": {
+                "notes": [{"id": "note", "content": {"title": {"value": "test"}}}]
+            },
             "dblp": {
                 "result": {
                     "hits": {
@@ -96,7 +116,11 @@ class Contracts(unittest.TestCase):
             "hn": {"hits": [{**paper, "objectID": "123"}]},
             "bluesky": {
                 "posts": [
-                    {"record": {"text": "test"}, "author": {"handle": "example.org"}, "uri": "at://p/x"}
+                    {
+                        "record": {"text": "test"},
+                        "author": {"handle": "example.org"},
+                        "uri": "at://p/x",
+                    }
                 ]
             },
             "lobsters": [paper],
@@ -105,7 +129,11 @@ class Contracts(unittest.TestCase):
                     "hits": [
                         {
                             "_id": "123-456:r.htm",
-                            "_source": {"form": "8-K", "display_names": ["test"], "ciks": ["001"]},
+                            "_source": {
+                                "form": "8-K",
+                                "display_names": ["test"],
+                                "ciks": ["001"],
+                            },
                         }
                     ]
                 }
@@ -118,7 +146,9 @@ class Contracts(unittest.TestCase):
             with (
                 self.subTest(n=n),
                 patch.object(
-                    s, "fetch", return_value=data if isinstance(data, str) else json.dumps(data)
+                    s,
+                    "fetch",
+                    return_value=data if isinstance(data, str) else json.dumps(data),
                 ) as fetch,
             ):
                 rows = s.Adapter(s.registry[n]).fetch("test", opts(limit=100))
@@ -139,8 +169,12 @@ class Contracts(unittest.TestCase):
                     self.assertNotIn("cursor", fetch.call_args.args[0])
                     self.assertIn("limit=50", fetch.call_args.args[0])
                 if n == "sec-edgar":
-                    self.assertIn("test@example.org", fetch.call_args.args[2]["User-Agent"])
-        with patch.object(s, "cli", return_value=[{"fullName": "a/b", "url": paper["url"]}]):
+                    self.assertIn(
+                        "test@example.org", fetch.call_args.args[2]["User-Agent"]
+                    )
+        with patch.object(
+            s, "cli", return_value=[{"fullName": "a/b", "url": paper["url"]}]
+        ):
             self.assertEqual(next(s.code("github", "test", opts()))["title"], "a/b")
 
     def test_u2_http(self):
@@ -151,12 +185,15 @@ class Contracts(unittest.TestCase):
             (URLError("private"), "unavailable"),
         ]:
             self.open.side_effect = err
-            self.assertEqual(s.attempt(str(type(err)), lambda url=url: s.fetch(url))[0], state)
+            self.assertEqual(
+                s.attempt(str(type(err)), lambda url=url: s.fetch(url))[0], state
+            )
         self.open.side_effect = None
         r = self.open.return_value.__enter__.return_value
         r.status = 202
         self.assertEqual(
-            s.attempt("challenge", lambda url=url: s.fetch(url)), ("unavailable", "bot_challenge")
+            s.attempt("challenge", lambda url=url: s.fetch(url)),
+            ("unavailable", "bot_challenge"),
         )
         r.status = 200
         r.read.return_value = b" <html>"
@@ -170,31 +207,47 @@ class Contracts(unittest.TestCase):
             self.open.reset_mock()
             self.open.side_effect = HTTPError(url, code, "", headers, None)
             self.assertEqual(
-                s.attempt(str(code), lambda url=url: s.fetch(url)), ("unavailable", "rate_limited")
+                s.attempt(str(code), lambda url=url: s.fetch(url)),
+                ("unavailable", "rate_limited"),
             )
             s.time.sleep.assert_any_call(delay)
             self.assertEqual(self.open.call_count, 2)
-            self.assertEqual(s.attempt(str(code), lambda url=url: s.fetch(url))[0], "skipped")
+            self.assertEqual(
+                s.attempt(str(code), lambda url=url: s.fetch(url))[0], "skipped"
+            )
             s.cooling[str(code)] = 0
             self.assertEqual(s.attempt(str(code), lambda: 1), ("ok", 1))
-        self.assertEqual(s.attempt("other", lambda url=url: s.fetch(url))[1], "http_429_circuit_open")
+        self.assertEqual(
+            s.attempt("other", lambda url=url: s.fetch(url))[1], "http_429_circuit_open"
+        )
         self.assertEqual(self.open.call_count, 2)
 
     def test_u3_cli(self):
         with patch.object(s.shutil, "which", return_value="unicli"):
-            for code, state in [("SITE_NOT_FOUND", "not-found"), ("ERR", "unavailable")]:
+            for code, state in [
+                ("SITE_NOT_FOUND", "not-found"),
+                ("ERR", "unavailable"),
+            ]:
                 self.run_cli.return_value = Mock(
-                    stdout=json.dumps({"ok": False, "error": {"code": code}}), returncode=1
+                    stdout=json.dumps({"ok": False, "error": {"code": code}}),
+                    returncode=1,
                 )
-                self.assertEqual(s.attempt(code, lambda: s.cli("unicli", "x"))[0], state)
+                self.assertEqual(
+                    s.attempt(code, lambda: s.cli("unicli", "x"))[0], state
+                )
             self.assertEqual(self.run_cli.call_count, 2)
 
     def test_u4_bridge(self):
         from dataclasses import replace
 
         a = obs(arxiv="2402.14207v1", metrics={"citations": 3})
-        b = replace(obs("crossref", 3, doi="10.1234/X", metrics={"citations": 7}), title="Other")
-        c = replace(obs("openalex", 2, doi="10.1234/x", arxiv="2402.14207", snippet="new"), title="Bridge")
+        b = replace(
+            obs("crossref", 3, doi="10.1234/X", metrics={"citations": 7}), title="Other"
+        )
+        c = replace(
+            obs("openalex", 2, doi="10.1234/x", arxiv="2402.14207", snippet="new"),
+            title="Bridge",
+        )
         (r,) = s.fuse([replace(a, raw_rank=5), b, c, a])
         self.assertEqual(r["snippet"], "new")
         self.assertEqual(r["metrics"]["citations"], 7)
@@ -204,7 +257,9 @@ class Contracts(unittest.TestCase):
         entry = {"title": "Long title about retrieval systems", "author": "Lin"}
 
         def wave(names, q, o, h):
-            h.extend({"source": n, "state": "ok"} for n in names if n in s.GENERAL[:count])
+            h.extend(
+                {"source": n, "state": "ok"} for n in names if n in s.GENERAL[:count]
+            )
             return rows
 
         with patch.object(s, "run_sources", side_effect=wave):
@@ -215,12 +270,23 @@ class Contracts(unittest.TestCase):
             ]:
                 self.assertEqual(s.verify(entry, opts(), [])["status"], expected)
             with patch.object(s, "lookup", return_value=("uncertain", {})):
-                self.assertEqual(s.verify({**entry, "doi": "10.1234/x"}, opts(), [])["status"], "unchecked")
-            with patch.object(s, "lookup", return_value=("not-found", {})):
-                self.assertEqual(s.verify({**entry, "doi": "10.1234/x"}, opts(), [])["status"], "mismatch")
-            with patch.object(s, "public_page", return_value=s.Page("<title>Else</title>")):
                 self.assertEqual(
-                    s.verify({"type": "misc", "url": "https://example.org"}, opts(), [])["status"], "web"
+                    s.verify({**entry, "doi": "10.1234/x"}, opts(), [])["status"],
+                    "unchecked",
+                )
+            with patch.object(s, "lookup", return_value=("not-found", {})):
+                self.assertEqual(
+                    s.verify({**entry, "doi": "10.1234/x"}, opts(), [])["status"],
+                    "mismatch",
+                )
+            with patch.object(
+                s, "public_page", return_value=s.Page("<title>Else</title>")
+            ):
+                self.assertEqual(
+                    s.verify(
+                        {"type": "misc", "url": "https://example.org"}, opts(), []
+                    )["status"],
+                    "web",
                 )
         for states, result in [
             ([s.NotFound, s.Unavailable("timeout")], "uncertain"),
@@ -228,11 +294,19 @@ class Contracts(unittest.TestCase):
         ]:
             with patch.object(s.Adapter, "fetch", side_effect=states):
                 s.cooling.clear()
-                self.assertEqual(s.lookup("10.1234/x", opts(sources=["crossref", "openalex"]), [])[0], result)
+                self.assertEqual(
+                    s.lookup("10.1234/x", opts(sources=["crossref", "openalex"]), [])[
+                        0
+                    ],
+                    result,
+                )
         self.assertEqual(s.similarity(entry["title"], entry["title"] + ": ideas"), 1)
         for y, d in [(2027, []), (2021, ["year"])]:
             self.assertEqual(
-                s.compare({"year": y, "journal": "journal"}, s.asdict(obs(arxiv="2402.14207"))), d
+                s.compare(
+                    {"year": y, "journal": "journal"}, s.asdict(obs(arxiv="2402.14207"))
+                ),
+                d,
             )
         old = s.cache_key(entry)
         with patch.object(Path, "read_bytes", return_value=b"changed"):
@@ -261,13 +335,19 @@ class Contracts(unittest.TestCase):
 
     def test_u6_cascade(self):
         with (
-            patch.object(s, "fetch", return_value="<article>" + "a" * 500 + "</article>"),
+            patch.object(
+                s, "fetch", return_value="<article>" + "a" * 500 + "</article>"
+            ),
             patch.object(s, "cli", return_value="b" * 2001),
         ):
             d = s.fulltext(opts(query="arxiv:2402.14207"), [])
-            self.assertEqual((len(d["text"]), d["truncated"], len(d["tried"])), (100, True, 2))
+            self.assertEqual(
+                (len(d["text"]), d["truncated"], len(d["tried"])), (100, True, 2)
+            )
         with (
-            patch.object(s, "fetch", return_value="<article>" + "a" * 2000 + "</article>"),
+            patch.object(
+                s, "fetch", return_value="<article>" + "a" * 2000 + "</article>"
+            ),
             patch.object(s, "lookup", return_value=("ok", {"snippet": "abstract"})),
         ):
             rc, d = self.command("fulltext", "arxiv:2402.14207")
@@ -280,7 +360,12 @@ class Contracts(unittest.TestCase):
     def test_u7_fallback(self):
         with patch.object(s, "api", return_value={"items": []}):
             rc, d = self.command(
-                "search", "test", "--sources", "github,unicli-juejin", "--local-pulse", "absent"
+                "search",
+                "test",
+                "--sources",
+                "github,unicli-juejin",
+                "--local-pulse",
+                "absent",
             )
             self.assertEqual((rc, len(d["sources"])), (0, 2))
             self.assertEqual(d["sources"][1]["state"], "skipped")
@@ -293,7 +378,7 @@ class Contracts(unittest.TestCase):
     def test_u7_local(self):
         import tempfile
 
-        root = Path(tempfile.mkdtemp(dir=s.TMP))
+        root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=s.TMP)))
         folder = root / "pulse"
         folder.mkdir()
         p = folder / "latest.json"
@@ -303,14 +388,21 @@ class Contracts(unittest.TestCase):
             db.execute("insert into works values('test2','https://example.org/b')")
             db.commit()
         before = {f: f.stat().st_mtime_ns for f in root.rglob("*")}
-        rc, d = self.command("search", "test", "--profile", "cn", "--local-pulse", str(root))
-        self.assertEqual((rc, len(d["items"]), d["items"][0]["source"]), (0, 2, "local-pulse"))
+        rc, d = self.command(
+            "search", "test", "--profile", "cn", "--local-pulse", str(root)
+        )
+        self.assertEqual(
+            (rc, len(d["items"]), d["items"][0]["source"]), (0, 2, "local-pulse")
+        )
         self.assertEqual(before, {f: f.stat().st_mtime_ns for f in root.rglob("*")})
 
     def test_u8_safety(self):
         data = {
             "a": [
-                dict.fromkeys(["cookie", "authorization", "token", "xsec_token", "password"], "hidden"),
+                dict.fromkeys(
+                    ["cookie", "authorization", "token", "xsec_token", "password"],
+                    "hidden",
+                ),
                 "https://user:hidden@a.org/p?id=2&token=hidden#hidden",
                 "Authorization: Bearer hidden",
             ]
@@ -341,7 +433,9 @@ class Contracts(unittest.TestCase):
             patch.object(s, "fetch", return_value="<html>" + "a" * 3000 + "</html>"),
             patch.object(s, "lookup", return_value=("uncertain", {})),
         ):
-            self.assertEqual(s.fulltext(opts(query="arxiv:2402.14207"), [])["status"], "unavailable")
+            self.assertEqual(
+                s.fulltext(opts(query="arxiv:2402.14207"), [])["status"], "unavailable"
+            )
         with patch.object(s, "api", side_effect=s.NotFound):
             rc, d = self.command("search", "query", "--sources", "openalex")
             self.assertEqual((rc, d["sources"][0]["state"]), (3, "unavailable"))
@@ -351,22 +445,40 @@ class Contracts(unittest.TestCase):
             rc, d = self.command("get", "hf:datasets:org/model")
             self.assertEqual((rc, d["item"]["id"]), (0, "hf:datasets:org/model"))
             self.assertIn("/datasets/", api.call_args.args[0])
-        with patch.object(s, "api", return_value={"hits": []}), redirect_stdout(io.StringIO()) as stream:
-            self.assertEqual(s.main(["search", "term", "--sources", "hn", "--format", "md"]), 0)
+        with (
+            patch.object(s, "api", return_value={"hits": []}),
+            redirect_stdout(io.StringIO()) as stream,
+        ):
+            self.assertEqual(
+                s.main(["search", "term", "--sources", "hn", "--format", "md"]), 0
+            )
             self.assertIn("| hn | ok | 0 |", stream.getvalue())
-        with patch.object(s, "public_cli", return_value=[{"title": "test", "url": "https://example.org"}]):
+        with patch.object(
+            s,
+            "public_cli",
+            return_value=[{"title": "test", "url": "https://example.org"}],
+        ):
             rc, d = self.command("search", "test", "--sources", "unicli-v2ex")
             self.assertEqual((rc, d["items"][0]["platform_group"]), (0, "cn"))
         with patch.object(
-            s, "api", return_value={"content": s.base64.b64encode(b"x" * 3000), "body": "a" * 2100}
+            s,
+            "api",
+            return_value={
+                "content": s.base64.b64encode(b"x" * 3000),
+                "body": "a" * 2100,
+            },
         ):
             rc, d = self.command("fulltext", "github:org/repo")
-            self.assertEqual((rc, d["extractor"]), (0, ["github-readme", "github-release"]))
+            self.assertEqual(
+                (rc, d["extractor"]), (0, ["github-readme", "github-release"])
+            )
         with (
             patch.object(s, "lookup", return_value=("ok", {"ids": {"pmcid": "PMC42"}})),
             patch.object(s, "fetch", return_value="<body>" + "a" * 2200 + "</body>"),
         ):
-            self.assertEqual(s.fulltext(opts(query="10.1234/abc"), [])["extractor"], ["pmc-xml"])
+            self.assertEqual(
+                s.fulltext(opts(query="10.1234/abc"), [])["extractor"], ["pmc-xml"]
+            )
 
     def test_package(self):
         import re
@@ -381,7 +493,11 @@ class Contracts(unittest.TestCase):
             self.assertTrue(file.read_text().isascii())
             self.assertIn("references/" + file.name + "#", entry)
         catalog = (refs / "sources.md").read_text()
-        rows = re.findall(r"^\| SRC-(\d+) \| (.+) \| (\d{4}-\d{2}-\d{2}) \| (.+) \|$", catalog, re.MULTILINE)
+        rows = re.findall(
+            r"^\| SRC-(\d+) \| (.+) \| (\d{4}-\d{2}-\d{2}) \| (.+) \|$",
+            catalog,
+            re.MULTILINE,
+        )
         self.assertEqual([int(row[0]) for row in rows], list(range(1, 16)))
         for _, item, day, license_scope in rows:
             self.assertIn("https://", item)
@@ -401,3 +517,396 @@ class Contracts(unittest.TestCase):
             "mattpocock/skills",
         ):
             self.assertIn(project, catalog)
+
+    def test_r2_prose(self):
+        for query in (
+            "Token: Scaling Vision Transformers",
+            "Session: Distributed Consensus Protocols",
+            "Secret: Confidential Computing Survey",
+            "Password: Usability Study",
+            "token: budget allocation",
+        ):
+            with (
+                self.subTest(query=query),
+                patch.object(
+                    s,
+                    "api",
+                    return_value={
+                        "hits": [{"title": query, "story_text": query, "objectID": "1"}]
+                    },
+                ),
+            ):
+                self.assertEqual(s.sanitize(query), query)
+                rc, d = self.command("search", query, "--sources", "hn")
+                self.assertEqual(
+                    (rc, d["items"][0]["title"], d["items"][0]["snippet"]),
+                    (0, query, query),
+                )
+
+    def test_r2_secrets(self):
+        for value in (
+            "token=hidden",
+            "session:hiddeN",
+            "Authorization: Bearer hidden",
+            "Cookie: id=hidden; other=hidden",
+            '{"access_token":"hidden with spaces"}',
+            "ghp_" + "hidden" * 6,
+            "sk-" + "hidden" * 6,
+            "password = 'hidden with spaces'",
+        ):
+            with self.subTest(value=value):
+                cleaned = s.sanitize(value + " remaining prose")
+                self.assertNotIn("hidden", cleaned.lower())
+                self.assertIn("remaining prose", cleaned)
+
+    def test_r2_batches(self):
+        post = {
+            "author": {"handle": "example.org"},
+            "uri": "at://a/b",
+            "record": {"text": "valid"},
+        }
+        for n, data, count in (
+            ("semantic-scholar", {"total": 0, "offset": 0}, 0),
+            (
+                "openalex",
+                {
+                    "results": [
+                        {
+                            "title": "valid",
+                            "id": "https://example.org/p",
+                            "ids": {"pmcid": None},
+                        }
+                    ]
+                },
+                1,
+            ),
+            (
+                "crossref",
+                {
+                    "message": {
+                        "items": [
+                            {},
+                            {"title": []},
+                            {"title": ["valid"], "URL": "https://example.org"},
+                        ]
+                    }
+                },
+                1,
+            ),
+            ("bluesky", {"posts": [{**post, "record": {"text": ""}}, None, post]}, 1),
+        ):
+            with self.subTest(provider=n), patch.object(s, "api", return_value=data):
+                rc, d = self.command("search", "abc", "--sources", n)
+                self.assertEqual((rc, len(d["items"])), (0, count))
+            with (
+                self.subTest(error=n),
+                patch.object(s, "api", return_value={"error": "failed"}),
+            ):
+                rc, d = self.command("search", "abc", "--sources", n)
+                self.assertEqual(
+                    (rc, d["sources"][0]["error_class"]), (3, "parse_error")
+                )
+
+    def test_r2_legacy(self):
+        for aid in ("cs/0112017v1", "math.AG/0301001", "hep-th/9901001"):
+            feed = f"<feed><entry><id>http://arxiv.org/abs/{aid}</id><title>Example</title></entry></feed>"
+            with self.subTest(aid=aid), patch.object(s, "fetch", return_value=feed):
+                rc, d = self.command("get", "arxiv:" + aid, "--sources", "arxiv")
+                self.assertEqual(
+                    (rc, d["item"]["ids"]["arxiv"]), (0, aid.removesuffix("v1"))
+                )
+        with patch.object(
+            s,
+            "fetch",
+            return_value="<feed><entry><id>https://arxiv.org/api/errors</id></entry></feed>",
+        ):
+            self.assertEqual(self.command("search", "abc", "--sources", "arxiv")[0], 3)
+        with patch.object(
+            s, "fetch", return_value="<article>" + "a" * 2100 + "</article>"
+        ):
+            self.assertEqual(self.command("fulltext", "arxiv:cs/0112017v1")[0], 0)
+
+    def test_r2_references(self):
+        for entry, expected in (
+            ({"doi": "https://doi.org/10.1234/abc"}, "doi:10.1234/abc"),
+            ({"doi": "DOI:10.1234/abc"}, "doi:10.1234/abc"),
+            ({"arxiv": "ArXiv:2402.14207"}, "arxiv:2402.14207"),
+            ({"url": "http://dx.doi.org/10.1234/x"}, "doi:10.1234/x"),
+            ({"url": "http://arxiv.org/abs/cs/0112017"}, "arxiv:cs/0112017"),
+            ({"eprint": "cs/0112017v1"}, "arxiv:cs/0112017v1"),
+        ):
+            with (
+                self.subTest(entry=entry),
+                patch.object(s, "lookup", return_value=("uncertain", {})) as lookup,
+            ):
+                s.verify(entry, opts(), [])
+                self.assertEqual(lookup.call_args.args[0], expected)
+        with patch.object(s, "public_page", return_value=s.Page("<title>Page</title>")):
+            self.assertEqual(
+                s.verify(
+                    {
+                        "type": "online",
+                        "url": "https://github.com/a/b/blob/main/docs/file.md",
+                    },
+                    opts(),
+                    [],
+                )["status"],
+                "web",
+            )
+
+    def test_r2_authors(self):
+        for author in [
+            "John Chen AND A Doe AND B Wong AND C Zhang",
+            "John Chen\nand\nJoe Doe",
+            ["John Chen", "Joe Doe"],
+        ]:
+            with self.subTest(author=author):
+                self.assertEqual(s.compare({"author": author}, s.asdict(obs())), [])
+        with (
+            patch.object(
+                s,
+                "entries",
+                return_value=[
+                    None,
+                    {"author": {}, "doi": "10.1234/x"},
+                    {"author": ["John Chen"], "doi": "10.1234/x"},
+                ],
+            ),
+            patch.object(s, "lookup", return_value=("ok", s.asdict(obs()))),
+        ):
+            results = s.cite(opts(), [])["items"]
+            self.assertEqual(
+                [r["status"] for r in results], ["unchecked", "unchecked", "verified"]
+            )
+
+    def test_r2_local(self):
+        with patch.object(s, "api", return_value={"results": []}):
+            os.environ["RESEARCH_LOCAL_PULSE_DIR"] = str(s.TMP)
+            with patch.object(s.Adapter, "fetch", return_value=[]):
+                self.assertEqual(
+                    self.command("search", "abc", "--sources", "openalex")[1][
+                        "answered_sources"
+                    ],
+                    ["openalex"],
+                )
+        for folder in ("", "missing"):
+            os.environ["RESEARCH_LOCAL_PULSE_DIR"] = folder
+            rc, d = self.command("search", "abc", "--sources", "local-pulse")
+            self.assertEqual((rc, d["summary"]["skipped"]), (3, 1))
+            self.assertNotIn(
+                "local-pulse",
+                [
+                    x["source"]
+                    for x in self.command("search", "abc", "--profile", "cn")[1][
+                        "sources"
+                    ]
+                ],
+            )
+
+    def test_r2_fulltext(self):
+        with patch.object(
+            s,
+            "api",
+            return_value={
+                "content": s.base64.b64encode(b"short README"),
+                "body": "fix",
+            },
+        ):
+            self.assertEqual(
+                self.command("fulltext", "github:org/repo")[1]["status"], "ok"
+            )
+        with patch.object(
+            s,
+            "fetch",
+            return_value="<article>CAPTCHA recognition " + "a" * 2100 + "</article>",
+        ):
+            self.assertEqual(
+                self.command("fulltext", "arxiv:2402.14207")[1]["status"], "ok"
+            )
+
+    def test_r2_exit(self):
+        with patch.object(
+            s,
+            "api",
+            return_value={
+                "resultList": {
+                    "result": [
+                        {
+                            "source": "MED",
+                            "id": "1",
+                            "title": "Example",
+                            "doi": "10.1234/x",
+                        }
+                    ]
+                }
+            },
+        ):
+            self.assertEqual(self.command("fulltext", "10.1234/x")[0], 3)
+
+    def test_r2_tex(self):
+        docs = {
+            "main.tex": r"\input{sections/ch1.2}\bibliography{refs}",
+            "sections/ch1.2.tex": r"\input{main}\cite{a, }",
+            "refs.bib": "@comment{note, title={skip}}\n@article{a, title={Keep}}",
+        }
+        with patch.object(
+            Path, "read_text", lambda p: docs[str(p.relative_to(Path.cwd()))]
+        ):
+            self.assertEqual(len(s.bibliography(Path.cwd() / "refs.bib")), 1)
+            self.assertEqual(
+                [r["key"] for r in s.entries(opts(query="main.tex", bib=None))], ["a"]
+            )
+        with (
+            patch.object(Path, "read_text", return_value=r"\input{../escape}"),
+            self.assertRaises(ValueError),
+        ):
+            s.entries(opts(query="main.tex", bib=None))
+
+    def test_r2_consensus(self):
+        from dataclasses import replace
+
+        def wave(names, q, o, h):
+            h.extend({"source": n, "state": "ok"} for n in names)
+            return [obs()] if "crossref" in names else [replace(obs(), authors=())]
+
+        with patch.object(s, "run_sources", side_effect=wave):
+            self.assertEqual(
+                s.verify({"title": obs().title, "author": "Doe"}, opts(), [])["status"],
+                "mismatch",
+            )
+
+    def test_r2_network(self):
+        with self.assertRaises(s.Skip):
+            s.public_cli("v2ex", "--option", 2)
+        self.run_cli.assert_not_called()
+        with self.assertRaises(s.Skip):
+            s.fetch("file:///invalid")
+        self.open.assert_not_called()
+        self.assertEqual(
+            s.clean_url("https://example.org/p/"), "https://example.org/p/"
+        )
+
+    def test_r2_output(self):
+        with (
+            patch.object(Path, "exists", return_value=True),
+            patch.object(s, "fulltext", return_value={"status": "unavailable"}) as fn,
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            with self.assertRaises(SystemExit):
+                s.main(["fulltext", "github:a/b", "--out", str(s.TMP / "exists")])
+            fn.assert_not_called()
+
+    def test_r2_header_values(self):
+        for sample in (
+            "Authorization: hidden remaining prose",
+            "password: hidden123!",
+            "token: hidden",
+            "Cookie: sid=hidden; auth=hidden",
+            "access_token: hidden",
+            "token = hidden",
+            "Bearer hidden",
+            "api_key=hidden",
+        ):
+            with self.subTest(sample=sample):
+                self.assertNotIn("hidden", s.sanitize(sample))
+        for query in (
+            "Cookie: Web Privacy Survey",
+            "Token: Scaling Vision Transformers",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(s.sanitize(query), query)
+
+        # Treat ambiguous authorization headers conservatively, retaining trailing text.
+        self.assertEqual(
+            s.sanitize("Authorization: Security Protocols and Design"),
+            "Authorization: [redacted] Protocols and Design",
+        )
+
+    def test_r2_addresses(self):
+        records = [(0, 0, 0, 0, (ip, 443)) for ip in ("8.8.8.8", "1.1.1.1")]
+        with (
+            patch.object(s.socket, "getaddrinfo", return_value=records),
+            patch("http.client.HTTPConnection") as c,
+            patch("ssl.create_default_context"),
+        ):
+            c.return_value.connect.side_effect = [OSError(), None]
+            response = c.return_value.getresponse.return_value.__enter__.return_value
+            response.status = 200
+            response.getheader.return_value = "Text/HTML"
+            response.read.return_value = b"<title>Page</title>"
+            self.assertEqual(
+                s.public_page("https://example.org/doc/").first("title"), "Page"
+            )
+            self.assertEqual(c.call_args.args[0], "1.1.1.1")
+            self.assertEqual(c.return_value.request.call_args.args[1], "/doc/")
+        with (
+            patch.object(
+                s.socket,
+                "getaddrinfo",
+                return_value=[*records, (0, 0, 0, 0, ("127.0.0.1", 443))],
+            ),
+            patch("http.client.HTTPConnection") as c,
+            self.assertRaises(s.Skip),
+        ):
+            s.public_page("https://example.org/")
+        c.assert_not_called()
+
+    def test_r2_tmp_and_circuit(self):
+        import tempfile
+
+        temp = Path(self.enterContext(tempfile.TemporaryDirectory(dir=s.TMP))) / "tmp"
+        with (
+            patch.object(s, "TMP", temp),
+            patch.object(s.shutil, "which", return_value="unicli"),
+        ):
+            self.run_cli.return_value = Mock(stdout=b"[]", returncode=0)
+            self.assertEqual(s.cli("unicli", "v2ex"), [])
+            self.assertTrue(temp.is_dir())
+        s.strikes["example.org"] = 1
+        self.open.side_effect = HTTPError(
+            "https://example.org", 429, "", {"Retry-After": "9"}, None
+        )
+        with self.assertRaises(s.Unavailable):
+            s.fetch("https://example.org")
+        self.assertEqual(self.open.call_count, 1)
+        self.assertNotIn(9, [c.args[0] for c in s.time.sleep.call_args_list])
+
+    def test_r2_malformed_envelopes(self):
+        for n, data in (
+            ("semantic-scholar", {"total": 5}),
+            ("semantic-scholar", {"total": 0, "error": "blocked"}),
+            ("crossref", {"message": {"items": [{}]}}),
+            ("openalex", {"results": None}),
+            ("bluesky", {"posts": {}}),
+        ):
+            with self.subTest(n=n), patch.object(s, "api", return_value=data):
+                rc, report = self.command("search", "query", "--sources", n)
+                self.assertEqual(
+                    (rc, report["sources"][0]["error_class"]), (3, "parse_error")
+                )
+
+    def test_r2_real_lookup_path(self):
+        with patch.object(
+            s, "fetch", return_value='<meta name="citation_title" content="Legacy">'
+        ) as fetch:
+            result = s.verify({"eprint": "cs/0112017v1", "title": "Legacy"}, opts(), [])
+            self.assertEqual(result["status"], "verified")
+            self.assertEqual(
+                fetch.call_args.args[0], "https://arxiv.org/abs/cs/0112017v1"
+            )
+        with patch.object(
+            s,
+            "api",
+            return_value={
+                "message": {
+                    "title": ["A paper"],
+                    "URL": "https://doi.org/10.1234/x",
+                    "DOI": "10.1234/x",
+                }
+            },
+        ):
+            result = s.verify(
+                {"doi": "https://doi.org/10.1234/x", "title": "A paper"}, opts(), []
+            )
+            self.assertEqual(result["status"], "verified")

@@ -69,7 +69,8 @@ Avoid broad authenticated profiles. A client can inherit local account access.
 ## Local pulse hook
 
 Set `--local-pulse DIR` or `RESEARCH_LOCAL_PULSE_DIR` to include local leads.
-Missing directories are ignored. Public searches still receive the query.
+A missing directory skips an explicit local-pulse request with a reason.
+Profile searches silently omit absent directories. An explicit source list never adds extra sources. Public searches still receive the query.
 Keep private strings out of the query. Select `--sources local-pulse` for local-only work.
 
 The read-only probe accepts these inputs in order.

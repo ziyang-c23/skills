@@ -24,7 +24,7 @@ Inspect aliases before treating similarly titled works as the same publication.
 
 Use `fulltext` for a passage after checking the identifier.
 Inspect tried, extractor, char_count and truncated in JSON.
-A candidate must exceed 2,000 characters before clipping. Length alone cannot prove completeness.
+Papers and Hub cards must exceed 2,000 characters before clipping. GitHub accepts short nonempty files. Length alone cannot prove completeness.
 Check the heading, version, passage boundaries and whether the extract includes the relevant table.
 
 | Identifier | Attempt order |
@@ -44,10 +44,10 @@ For abstract_only, attribute only claims in the abstract. Keep experimental deta
 
 Supply a BibTeX file, a TeX document, a JSON list or Markdown links.
 Use ordinary braced or quoted BibTeX values. Expand macros and complex nesting first.
-For TeX keep includes below the document directory. Use `--bib` to select a bibliography.
+For TeX resolve nested includes relative to the main document directory and keep them inside it. Use `--bib` to select a bibliography.
 Check the extracted keys against the original list, especially custom citation commands.
 For JSON use key, title, author, year, doi, arxiv, openreview, github, type and url as applicable.
-Write authors as a BibTeX string separated by " and ". Markdown links represent online items.
+Use a list of author names or a BibTeX string with case-insensitive AND separators. Markdown links represent online items.
 
 1. Resolve a supplied identifier first. Require two independent explicit misses before falling back.
    One miss plus a timeout remains unchecked. Multiple routes to arXiv count once.
@@ -70,6 +70,7 @@ Write authors as a BibTeX string separated by " and ". Markdown links represent 
 | unresolved | No qualifying match in the responding indexes. Report their scope. |
 | missing | A cited key lacks a bibliography entry. Reconcile the input. |
 
+Fulltext exits 3 when no extract or abstract is available, even if metadata queries answered.
 Exit 4 flags the last three states. Review unchecked counts even on exit 0.
 Cache keys hash the script and normalized input. Unchecked outcomes are never cached.
 Use `--no-cache` for a fresh check. The default cache is `$HOME/tmp/research-scout-cache`.

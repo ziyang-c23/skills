@@ -55,10 +55,11 @@ def clean_url(url):
         params = [
             (k, v)
             for k, v in parse_qsl(u.query)
-            if k.lower() in ("id", "v", "p", "page", "story", "item", "q") and not SECRET.search(v)
+            if k.lower() in ("id", "v", "p", "page", "story", "item", "q")
+            and not SECRET.search(v)
         ]
         return urlunsplit(
-            (u.scheme, u.netloc.split("@")[-1].lower(), u.path.rstrip("/"), urlencode(params), "")
+            (u.scheme, u.netloc.split("@")[-1].lower(), u.path, urlencode(params), "")
         )
     except ValueError:
         return ""
@@ -75,9 +76,31 @@ def sanitize(x):
         if value := os.getenv(key):
             x = x.replace(value, "[redacted]")
     x = URL.sub(lambda m: clean_url(m[0]), x)
+    # A spaced colon after a topic word can introduce a subtitle.
     x = re.sub(
-        r'(?i)\b(?:bearer\s+|(?:[\w-]*(?:cookie|authorization|token|password|api[_-]?key|session|secret))["\x27]?\s*[:=]\s*)[^\r\n]+',
-        "[redacted]",
+        r"(?i)\b(?:sk-|gh[pousr]_|github_pat_|hf_)[a-z0-9_-]{12,}", "[redacted]", x
+    )
+    x = re.sub(
+        r"(?i)(\b(?:authorization|proxy-authorization)\s*:\s*(?:(?:basic|bearer|token)\s+)?|\bbearer\s+)[^\s,;]+",
+        r"\1[redacted]",
+        x,
+    )
+    x = re.sub(
+        r'(?i)(\b(?:set-)?cookie\s*:\s*)(?:[^\s;=]+=(?:"[^"\r\n]*"|[^\s;]*)(?:;\s*)?)+',
+        r"\1[redacted] ",
+        x,
+    )
+    x = re.sub(
+        r'(?i)(["\x27][\w-]*(?:token|session|secret|password|cookie|authorization|api[-_]?key|credential|signature)[\w-]*["\x27]\s*:\s*|'
+        r"\b[\w-]*(?:token|session|secret|password|cookie|authorization|api[-_]?key|credential|signature)\s*(?:=\s*|:(?=\S))|"
+        r"\b(?:x-api-key|api[-_]?key|access_token|xsec_token|client_secret)\s*:\s*)"
+        r'(?:"(?:\\.|[^"\\])*"|\x27[^\x27]*\x27|[^\s,;]+)',
+        r"\1[redacted]",
+        x,
+    )
+    x = re.sub(
+        r"(?im)(\b(?:password|token|session|secret)\s*:\s+)([^\s,;]+)(?=[ \t]*$)",
+        r"\1[redacted]",
         x,
     )
     return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", x)
@@ -136,7 +159,9 @@ def attempt(source, fn, timeout=25):
     except (Unavailable, OSError, subprocess.TimeoutExpired) as e:
         with lock:
             cooling[source] = time.monotonic() + 300
-        return "unavailable", str(e) if isinstance(e, Unavailable) else "transport_error"
+        return "unavailable", str(e) if isinstance(
+            e, Unavailable
+        ) else "transport_error"
     except Exception:  # noqa: BLE001 - isolate malformed provider data without echoing it
         return "unavailable", "parse_error"
 
@@ -148,7 +173,17 @@ class NoRedirect(http.HTTPRedirectHandler):
 
 def fetch(url, body=None, headers=None, cap=8_000_000):
     host = urlsplit(url).hostname
-    h = {"User-Agent": "ResearchScout/1.0", "Accept-Encoding": "gzip", **(headers or {})}
+    if (
+        urlsplit(url).scheme != "https"
+        or not host
+        or urlsplit(url).username is not None
+    ):
+        raise Skip("unsafe URL")
+    h = {
+        "User-Agent": "ResearchScout/1.0",
+        "Accept-Encoding": "gzip",
+        **(headers or {}),
+    }
     if body is not None:
         h["Content-Type"] = "application/json"
     req = http.Request(url, json.dumps(body).encode() if body is not None else None, h)
@@ -161,14 +196,18 @@ def fetch(url, body=None, headers=None, cap=8_000_000):
             with lock:
                 if cooling.get(host, 0) > time.monotonic():
                     raise Unavailable("http_429_circuit_open")
-                start = max(last.get(host, 0) + interval.get(host, 0.3), time.monotonic())
+                start = max(
+                    last.get(host, 0) + interval.get(host, 0.3), time.monotonic()
+                )
                 delay = start - time.monotonic()
                 if delay >= remaining():
                     raise Unavailable("timeout")
                 last[host] = start
             time.sleep(max(0, delay))
             try:
-                with http.build_opener(NoRedirect).open(req, timeout=remaining()) as response:
+                with http.build_opener(NoRedirect).open(
+                    req, timeout=remaining()
+                ) as response:
                     if response.status == 202:
                         raise Unavailable("bot_challenge")
                     raw = response.read(cap)
@@ -186,7 +225,7 @@ def fetch(url, body=None, headers=None, cap=8_000_000):
                     raise NotFound from None
                 if e.code not in (429, 503):
                     raise Unavailable(f"http_{e.code}") from None
-                if trial:
+                if trial or cooling.get(host, 0) > time.monotonic():
                     raise Unavailable("rate_limited") from None
                 try:
                     wait = int((e.headers or {}).get("Retry-After", "3"))
@@ -211,12 +250,20 @@ def api(url, params=None, body=None):
             raise Skip("contact required")
         headers["User-Agent"] = "ResearchScout/1.0 " + email
     if host == "api.github.com":
-        headers.update({"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
-    if host == "api.semanticscholar.org" and (key := os.getenv(ENV[3]) or os.getenv(ENV[4])):
+        headers.update(
+            {
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+            }
+        )
+    if host == "api.semanticscholar.org" and (
+        key := os.getenv(ENV[3]) or os.getenv(ENV[4])
+    ):
         headers["x-api-key"] = key
-    key = {"api.github.com": os.getenv(ENV[1]) or os.getenv(ENV[2]), "huggingface.co": os.getenv(ENV[5])}.get(
-        host
-    )
+    key = {
+        "api.github.com": os.getenv(ENV[1]) or os.getenv(ENV[2]),
+        "huggingface.co": os.getenv(ENV[5]),
+    }.get(host)
     if key:
         headers["Authorization"] = "Bearer " + key
     raw = fetch(url + ("?" + urlencode(params) if params else ""), body, headers)
@@ -229,6 +276,9 @@ def cli(tool, *args):
     exe = shutil.which(tool)
     if not exe:
         raise Skip(tool + " not installed")
+    if TMP.is_symlink():
+        raise Skip("unsafe temporary directory")
+    TMP.mkdir(exist_ok=True)
     if not serial.acquire(timeout=remaining()):
         raise Unavailable("timeout")
     try:
@@ -308,7 +358,13 @@ def register(group, *names):
     def add(fn):
         for n in names:
             registry[n] = SourceSpec(
-                n, group, fn, 0.8 if group == "local" else 1, n in AUTH, n in GENERAL, n == "hn"
+                n,
+                group,
+                fn,
+                0.8 if group == "local" else 1,
+                n in AUTH,
+                n in GENERAL,
+                n == "hn",
             )
         return fn
 
@@ -323,7 +379,18 @@ def plain(s):
     return " ".join(html.unescape(re.sub("<[^>]*>", " ", str(s or ""))).split())
 
 
-def record(title, url, date="", snippet="", authors=(), venue="", metrics=None, code="", pdf="", **ids):
+def record(
+    title,
+    url,
+    date="",
+    snippet="",
+    authors=(),
+    venue="",
+    metrics=None,
+    code="",
+    pdf="",
+    **ids,
+):
     if not title or not url:
         raise ValueError
     if isinstance(authors, str):
@@ -356,10 +423,33 @@ def record(title, url, date="", snippet="", authors=(), venue="", metrics=None, 
         "authors": [name(a) for a in authors or []],
         "venue": venue or "",
         "ids": ids,
-        "metrics": {k: v for k, v in (metrics or {}).items() if isinstance(v, (int, float))},
+        "metrics": {
+            k: v for k, v in (metrics or {}).items() if isinstance(v, (int, float))
+        },
         "code_url": clean_url(code or ""),
         "pdf_url": clean_url(pdf or ""),
     }
+
+
+ARXIV_ID = r"(?:[a-z-]+(?:\.[A-Z]{2})?/\d{7}|\d{4}\.\d{4,5})(?:v\d+)?"
+
+
+def parsed_rows(rows, parse):
+    """Isolate damaged records. Never count a malformed batch as a negative answer."""
+    if not isinstance(rows, list):
+        raise TypeError
+    valid = False
+    for row in rows:
+        try:
+            item = parse(row)
+            if not item["title"] or not item["url"]:
+                raise ValueError
+        except (KeyError, TypeError, IndexError, ValueError, AttributeError):
+            continue
+        valid = True
+        yield item
+    if rows and not valid:
+        raise ValueError
 
 
 class Adapter:
@@ -381,7 +471,9 @@ class Adapter:
             d["authors"] = tuple(d["authors"])
             d["snippet"] = d["snippet"][:800]
             out.append(
-                SearchObservation(uid, source=s.name, platform_group=s.platform_group, raw_rank=i, **d)
+                SearchObservation(
+                    uid, source=s.name, platform_group=s.platform_group, raw_rank=i, **d
+                )
             )
             if len(out) >= opts.limit:
                 break
@@ -463,13 +555,17 @@ def academic(n, q, o):
             arxiv=q,
         )
     elif n == "arxiv":
-        params = {"id_list": q} if exact else {"search_query": "all:" + q, "max_results": k}
-        feed = ET.fromstring(fetch("https://export.arxiv.org/api/query?" + urlencode(params)))
+        params = (
+            {"id_list": q} if exact else {"search_query": "all:" + q, "max_results": k}
+        )
+        feed = ET.fromstring(
+            fetch("https://export.arxiv.org/api/query?" + urlencode(params))
+        )
         if not feed.tag.endswith("feed"):
             raise ValueError
         for e in feed.findall("{*}entry"):
             aid = e.findtext("{*}id").split("/abs/")[-1]
-            if not re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?", aid):
+            if not re.fullmatch(ARXIV_ID, aid):
                 raise ValueError
             yield record(
                 e.findtext("{*}title"),
@@ -494,12 +590,15 @@ def academic(n, q, o):
                 },
             )["results"]
         )
-        for r in rows:
+
+        def parse_openalex(r):
             words = sorted(
-                (pos, w) for w, ps in (r.get("abstract_inverted_index") or {}).items() for pos in ps
+                (pos, w)
+                for w, ps in (r.get("abstract_inverted_index") or {}).items()
+                for pos in ps
             )
             loc = r.get("primary_location") or {}
-            yield record(
+            return record(
                 r["title"],
                 r.get("doi") or r["id"],
                 r.get("publication_date"),
@@ -509,17 +608,24 @@ def academic(n, q, o):
                 {"citations": r.get("cited_by_count")},
                 pdf=(r.get("open_access") or {}).get("oa_url"),
                 doi=r.get("doi"),
-                pmcid=(r.get("ids") or {}).get("pmcid", "").rstrip("/").split("/")[-1],
+                pmcid=((r.get("ids") or {}).get("pmcid") or "")
+                .rstrip("/")
+                .split("/")[-1],
             )
+
+        yield from parsed_rows(rows, parse_openalex)
     elif n == "crossref":
         rows = (
             [api(CR + "/" + ident)["message"]]
             if exact
             else api(CR, {"query.title": q, "rows": k})["message"]["items"]
         )
-        for r in rows:
-            date = r.get("published", {}).get("date-parts", [[]])[0]
-            yield record(
+
+        def parse_crossref(r):
+            if not isinstance(r["title"], list):
+                raise TypeError
+            date = (r.get("published") or {}).get("date-parts", [[]])[0]
+            return record(
                 r["title"][0],
                 r["URL"],
                 "-".join(str(v).zfill(2) for v in date),
@@ -529,15 +635,22 @@ def academic(n, q, o):
                 {"citations": r.get("is-referenced-by-count")},
                 doi=r.get("DOI"),
             )
+
+        yield from parsed_rows(rows, parse_crossref)
     elif n == "semantic-scholar":
-        rows = (
-            [api(S2 + o.kind.upper() + ":" + ident, {"fields": FIELDS})]
-            if exact
-            else api(S2 + "search", {"query": q, "fields": FIELDS, "limit": k})["data"]
-        )
-        for r in rows:
+        if exact:
+            rows = [api(S2 + o.kind.upper() + ":" + ident, {"fields": FIELDS})]
+        else:
+            payload = api(S2 + "search", {"query": q, "fields": FIELDS, "limit": k})
+            if not isinstance(payload, dict) or "error" in payload:
+                raise ValueError
+            rows = payload.get("data")
+            if rows is None and payload.get("total") == 0:
+                rows = []
+
+        def parse_semantic_scholar(r):
             ids = r.get("externalIds") or {}
-            yield record(
+            return record(
                 r["title"],
                 r.get("url") or "https://www.semanticscholar.org/paper/" + r["paperId"],
                 r.get("year"),
@@ -549,6 +662,8 @@ def academic(n, q, o):
                 doi=ids.get("DOI"),
                 arxiv=ids.get("ArXiv"),
             )
+
+        yield from parsed_rows(rows, parse_semantic_scholar)
     elif n == "hf-papers":
         for row in api(HF + "api/papers/search", {"q": q}):
             r = row.get("paper") or row
@@ -568,7 +683,10 @@ def academic(n, q, o):
         for row in api("https://api2.openreview.net/notes/search", body=body)["notes"]:
             if row.get("forum", row["id"]) != row["id"]:
                 continue
-            r = {a: b.get("value") if isinstance(b, dict) else b for a, b in row["content"].items()}
+            r = {
+                a: b.get("value") if isinstance(b, dict) else b
+                for a, b in row["content"].items()
+            }
             t = row.get("pdate") or row.get("cdate")
             yield record(
                 r["title"],
@@ -580,7 +698,9 @@ def academic(n, q, o):
                 openreview=row["id"],
             )
     elif n == "dblp":
-        hits = api("https://dblp.org/search/publ/api", {"format": "json", "q": q, "h": k})["result"]["hits"]
+        hits = api(
+            "https://dblp.org/search/publ/api", {"format": "json", "q": q, "h": k}
+        )["result"]["hits"]
         for row in [] if str(hits.get("@total")) == "0" else hits["hit"]:
             r = row["info"]
             yield record(
@@ -617,7 +737,16 @@ def academic(n, q, o):
 def unpack(data):
     if isinstance(data, list):
         return data
-    for key in ("items", "results", "Models", "models", "Data", "data", "entries", "list"):
+    for key in (
+        "items",
+        "results",
+        "Models",
+        "models",
+        "Data",
+        "data",
+        "entries",
+        "list",
+    ):
         if key in data:
             return unpack(data[key])
     raise ValueError
@@ -628,7 +757,14 @@ def public_cli(site, q, k):
         raise Skip("unsafe option")
     return unpack(
         cli(
-            "unicli", site, "models" if site == "modelscope" else "search", q, "--limit", str(k), "-f", "json"
+            "unicli",
+            site,
+            "models" if site == "modelscope" else "search",
+            q,
+            "--limit",
+            str(k),
+            "-f",
+            "json",
         )
     )
 
@@ -671,7 +807,16 @@ def code(n, q, o):
         rows = (
             [api(base + "/" + q)]
             if exact
-            else api(base, {"search": q, "sort": "downloads", "direction": -1, "limit": k, "full": "true"})
+            else api(
+                base,
+                {
+                    "search": q,
+                    "sort": "downloads",
+                    "direction": -1,
+                    "limit": k,
+                    "full": "true",
+                },
+            )
         )
         for r in rows:
             name = r["id"]
@@ -684,7 +829,12 @@ def code(n, q, o):
             )
     else:
         try:
-            rows = unpack(api("https://www.modelscope.cn/openapi/v1/models", {"search": q, "page_size": k}))
+            rows = unpack(
+                api(
+                    "https://www.modelscope.cn/openapi/v1/models",
+                    {"search": q, "page_size": k},
+                )
+            )
         except (NotFound, Unavailable, ValueError, OSError) as e:
             if not shutil.which("unicli") or str(e) in (
                 "http_403",
@@ -713,7 +863,9 @@ def community(n, q, o):
     if n == "hn":
         p = {"query": q, "tags": "story", "hitsPerPage": o.limit}
         if o.days:
-            p["numericFilters"] = "created_at_i>" + str(int(time.time() - 86400 * o.days))
+            p["numericFilters"] = "created_at_i>" + str(
+                int(time.time() - 86400 * o.days)
+            )
         for r in api("https://hn.algolia.com/api/v1/search", p)["hits"]:
             yield record(
                 r["title"],
@@ -724,19 +876,32 @@ def community(n, q, o):
                 hn=r["objectID"],
             )
     elif n == "bluesky":
-        for r in api(
-            "https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts", {"q": q, "limit": min(50, o.limit)}
-        )["posts"]:
+        rows = api(
+            "https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts",
+            {"q": q, "limit": min(50, o.limit)},
+        )["posts"]
+
+        def parse_bluesky(r):
             post = r["record"]
-            yield record(
+            return record(
                 post["text"][:120],
-                "https://bsky.app/profile/" + r["author"]["handle"] + "/post/" + r["uri"].split("/")[-1],
+                "https://bsky.app/profile/"
+                + r["author"]["handle"]
+                + "/post/"
+                + r["uri"].split("/")[-1],
                 post.get("createdAt"),
                 post["text"],
                 metrics={"likes": r.get("likeCount")},
             )
+
+        yield from parsed_rows(rows, parse_bluesky)
+
     else:
-        rows = api("https://lobste.rs/newest.json") if n == "lobsters" else public_cli(n[7:], q, o.limit)
+        rows = (
+            api("https://lobste.rs/newest.json")
+            if n == "lobsters"
+            else public_cli(n[7:], q, o.limit)
+        )
         for r in rows:
             title = r.get("title") or r.get("text")
             if n == "lobsters" and q.casefold() not in title.casefold():
@@ -756,23 +921,32 @@ def regulatory(n, q, o):
             url = "https://data.sec.gov/submissions/CIK" + q.zfill(10) + ".json"
             yield record(api(url)["name"], url, cik=q)
             return
-        for row in api("https://efts.sec.gov/LATEST/search-index", {"q": q, "size": o.limit})["hits"]["hits"]:
+        for row in api(
+            "https://efts.sec.gov/LATEST/search-index", {"q": q, "size": o.limit}
+        )["hits"]["hits"]:
             r = row["_source"]
             acc, file = row["_id"].split(":", 1)
             url = f"https://www.sec.gov/Archives/edgar/data/{int(r['ciks'][0])}/{acc.replace('-', '')}/{file}"
             yield record(
-                r["form"] + " " + r["display_names"][0], url, r.get("file_date"), r.get("file_description")
+                r["form"] + " " + r["display_names"][0],
+                url,
+                r.get("file_date"),
+                r.get("file_description"),
             )
     else:
         for r in api(
             "https://www.federalregister.gov/api/v1/documents.json",
             {"conditions[term]": q, "per_page": o.limit},
         )["results"]:
-            yield record(r["title"], r["html_url"], r.get("publication_date"), r.get("abstract"))
+            yield record(
+                r["title"], r["html_url"], r.get("publication_date"), r.get("abstract")
+            )
 
 
 @register("local", "local-pulse")
 def local(n, q, o):
+    if not o.local_pulse or not Path(o.local_pulse).is_dir():
+        raise Skip("local pulse unavailable")
     root = Path(o.local_pulse).resolve()
     files = [
         root / "pulse/latest.json",
@@ -787,19 +961,29 @@ def local(n, q, o):
             continue
         try:
             if f.suffix == ".sqlite":
-                with closing(sqlite3.connect(f.as_uri() + "?mode=ro&immutable=1", uri=True)) as db:
+                with closing(
+                    sqlite3.connect(f.as_uri() + "?mode=ro&immutable=1", uri=True)
+                ) as db:
                     db.row_factory = sqlite3.Row
                     db.execute("PRAGMA trusted_schema=OFF")
                     rows = []
                     for table in ("works", "unified_observations"):
                         if db.execute(
-                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
+                            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                            (table,),
                         ).fetchone():
-                            rows.extend(map(dict, db.execute(f"SELECT * FROM {table} LIMIT 1000")))
+                            rows.extend(
+                                map(
+                                    dict,
+                                    db.execute(f"SELECT * FROM {table} LIMIT 1000"),
+                                )
+                            )
             else:
                 rows = unpack(json.loads(f.read_text()))
             for r in rows:
-                hay = " ".join(str(r.get(key, "")) for key in ("title", "summary", "tags")).casefold()
+                hay = " ".join(
+                    str(r.get(key, "")) for key in ("title", "summary", "tags")
+                ).casefold()
                 score = sum(w in hay for w in q.casefold().split())
                 if score and r.get("title") and clean_url(r.get("url") or ""):
                     hits.append(
@@ -808,7 +992,8 @@ def local(n, q, o):
                             record(
                                 r["title"],
                                 r["url"],
-                                r.get("published_at") or (f.stem if f.name[0].isdigit() else ""),
+                                r.get("published_at")
+                                or (f.stem if f.name[0].isdigit() else ""),
                                 r.get("summary"),
                             ),
                         )
@@ -821,7 +1006,9 @@ def local(n, q, o):
 
 def fold(s):
     return re.sub(
-        "[^a-z0-9\u3400-\u9fff]", "", unicodedata.normalize("NFKD", re.sub(r"\\[a-zA-Z]+", "", s)).lower()
+        "[^a-z0-9\u3400-\u9fff]",
+        "",
+        unicodedata.normalize("NFKD", re.sub(r"\\[a-zA-Z]+", "", s)).lower(),
     )
 
 
@@ -829,8 +1016,11 @@ def fuse(rows):
     groups = {}
     alias = {}
     for i, r in enumerate(rows):
-        keys = {k + ":" + v.lower() if k != "openreview" else k + ":" + v for k, v in r.ids.items()}
-        keys.add("url:" + r.url)
+        keys = {
+            k + ":" + v.lower() if k != "openreview" else k + ":" + v
+            for k, v in r.ids.items()
+        }
+        keys.add("url:" + r.url.rstrip("/"))
         if r.code_url.startswith("https://github.com/"):
             keys.add("github:" + r.code_url.removeprefix("https://github.com/").lower())
         if len(title := fold(r.title)) >= 12:
@@ -884,7 +1074,7 @@ def parse_ref(ref, o):
     if o.hub not in ("models", "datasets", "spaces"):
         raise ValueError
     patterns = {
-        "arxiv": r"\d{4}\.\d{4,5}(v\d+)?",
+        "arxiv": ARXIV_ID,
         "doi": r"10\.\d{4,9}/[^\s?#]+",
         "github": r"[\w-]+/[\w.-]+",
         "hf": r"[\w.-]+(/[\w.-]+)?",
@@ -969,23 +1159,45 @@ def public_page(url, cap=400000):
     from http import client
 
     u = urlsplit(url)
-    if u.scheme != "https" or u.username is not None or u.port not in (443, None) or not u.hostname:
+    if (
+        u.scheme != "https"
+        or u.username is not None
+        or u.port not in (443, None)
+        or not u.hostname
+    ):
         raise Skip("unsafe URL")
-    ip = socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)[0][4][0]
-    if not ipaddress.ip_address(ip).is_global or ipaddress.ip_address(ip).is_multicast:
-        raise Skip("private address")
-    with closing(client.HTTPConnection(ip, 443, timeout=remaining())) as c:
-        c.connect()
-        c.sock = ssl.create_default_context().wrap_socket(c.sock, server_hostname=u.hostname)
-        c.request(
-            "GET",
-            urlunsplit(("", "", u.path or "/", u.query, "")),
-            headers={"Host": u.hostname, "User-Agent": "ResearchScout/1.0"},
+    addresses = list(
+        dict.fromkeys(
+            info[4][0]
+            for info in socket.getaddrinfo(u.hostname, 443, type=socket.SOCK_STREAM)
         )
-        with c.getresponse() as response:
-            if response.status != 200 or "html" not in response.getheader("Content-Type", ""):
-                raise Unavailable("no_html")
-            return Page(response.read(cap).decode("utf8", "replace"))
+    )
+    for ip in addresses:
+        address = ipaddress.ip_address(ip)
+        if not address.is_global or address.is_multicast:
+            raise Skip("private address")
+    for ip in addresses:
+        with closing(client.HTTPConnection(ip, 443, timeout=remaining())) as c:
+            try:
+                c.connect()
+            except OSError:
+                continue
+            c.sock = ssl.create_default_context().wrap_socket(
+                c.sock, server_hostname=u.hostname
+            )
+            c.request(
+                "GET",
+                urlunsplit(("", "", u.path or "/", u.query, "")),
+                headers={"Host": u.hostname, "User-Agent": "ResearchScout/1.0"},
+            )
+            with c.getresponse() as response:
+                if (
+                    response.status != 200
+                    or "html" not in response.getheader("Content-Type", "").lower()
+                ):
+                    raise Unavailable("no_html")
+                return Page(response.read(cap).decode("utf8", "replace"))
+    raise Unavailable("connection_failed")
 
 
 def checked_path(path):
@@ -1016,21 +1228,40 @@ def fulltext(o, h):
             abstract = abstract or r.get("snippet", "")
             pmc = r.get("ids", {}).get("pmcid", "")
             if re.fullmatch(r"PMC\d+", pmc):
-                routes.append(("pmc-xml", lambda id=pmc: plain(fetch(PMC + id + "/fullTextXML"))))
+                routes.append(
+                    ("pmc-xml", lambda id=pmc: plain(fetch(PMC + id + "/fullTextXML")))
+                )
             url = r.get("pdf_url", "")
             if url and ".pdf" not in url.lower():
-                routes.append(("oa-html", lambda url=url: "\n".join(public_page(url, 8000000).parts)))
+                routes.append(
+                    (
+                        "oa-html",
+                        lambda url=url: "\n".join(public_page(url, 8000000).parts),
+                    )
+                )
             if len(routes) >= 2:
                 break
     elif o.kind == "github":
         base = GH + "repos/" + q
-        routes.append(("github-readme", lambda: base64.b64decode(api(base + "/readme")["content"]).decode()))
-        routes.append(("github-release", lambda: api(base + "/releases/latest")["body"]))
+        routes.append(
+            (
+                "github-readme",
+                lambda: base64.b64decode(api(base + "/readme")["content"]).decode(),
+            )
+        )
+        routes.append(
+            ("github-release", lambda: api(base + "/releases/latest")["body"])
+        )
     elif o.kind == "hf":
         routes.append(
             (
                 "hf-card",
-                lambda: fetch(HF + ("" if o.hub == "models" else o.hub + "/") + q + "/raw/main/README.md"),
+                lambda: fetch(
+                    HF
+                    + ("" if o.hub == "models" else o.hub + "/")
+                    + q
+                    + "/raw/main/README.md"
+                ),
             )
         )
     else:
@@ -1039,10 +1270,23 @@ def fulltext(o, h):
 
         def read(site):
             arg = "arXiv:" + q if site == "scholar" and o.kind == "arxiv" else q
-            data = cli("unicli", site, "read", arg, "--last-page", str(o.last_page), "-f", "json")
-            return data if isinstance(data, str) else data.get("text") or data["content"]
+            data = cli(
+                "unicli",
+                site,
+                "read",
+                arg,
+                "--last-page",
+                str(o.last_page),
+                "-f",
+                "json",
+            )
+            return (
+                data if isinstance(data, str) else data.get("text") or data["content"]
+            )
 
-        for site in ["arxiv", "scholar"] if o.kind == "arxiv" else ["scholar", "unpaywall"]:
+        for site in (
+            ["arxiv", "scholar"] if o.kind == "arxiv" else ["scholar", "unpaywall"]
+        ):
             routes.append(("unicli-" + site, lambda s=site: read(s)))
     text = ""
     extractor = []
@@ -1050,8 +1294,13 @@ def fulltext(o, h):
         state, value = attempt(name, fn, o.timeout)
         if state == "ok" and (
             not isinstance(value, str)
-            or len(value.strip()) <= 2000
-            or re.search("just a moment|verify you are human|captcha", value[:500], re.IGNORECASE)
+            or not value.strip()
+            or (o.kind != "github" and len(value.strip()) <= 2000)
+            or re.search(
+                "just a moment|verify you are human|complete the captcha",
+                value[:500],
+                re.IGNORECASE,
+            )
         ):
             state, value = "unavailable", "short_or_blocked"
         h.append(
@@ -1100,10 +1349,16 @@ def bibliography(path):
     if path.suffix != ".bib":
         raise ValueError
     entries = []
-    for match in re.finditer(r"@(\w+)\s*\{\s*([^,\s]+)\s*,(.*?)(?=\s*@\w+\s*\{|\Z)", raw, re.DOTALL):
+    for match in re.finditer(
+        r"@(\w+)\s*\{\s*([^,\s]+)\s*,(.*?)(?=\s*@\w+\s*\{|\Z)", raw, re.DOTALL
+    ):
         kind, key, body = match.groups()
+        if kind.lower() in ("comment", "preamble", "string"):
+            continue
         row = {"type": kind.lower(), "key": key}
-        for f in re.finditer(r'(\w+)\s*=\s*(\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|\d+)', body):
+        for f in re.finditer(
+            r'(\w+)\s*=\s*(\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|\d+)', body
+        ):
             v = f[2]
             row[f[1].lower()] = v if v.isdigit() else v[1:-1].strip()
         entries.append(row)
@@ -1133,10 +1388,12 @@ def entries(o):
         ):
             for a in arg.split(","):
                 a = a.strip()
+                if not a:
+                    continue
                 if cmd in ("input", "include"):
-                    visit((f.parent / a).with_suffix(".tex"))
+                    visit(root / (a if a.endswith(".tex") else a + ".tex"))
                 elif cmd in ("bibliography", "addbibresource"):
-                    b = (f.parent / a).with_suffix(".bib").resolve()
+                    b = (root / (a if a.endswith(".bib") else a + ".bib")).resolve()
                     if not b.is_relative_to(root):
                         raise ValueError
                     bibs.append(b)
@@ -1167,11 +1424,20 @@ def surname(s):
     return fold((s.split(",")[0] if "," in s else s.split()[-1]) if s.strip() else "")
 
 
+def first_surname(e):
+    author = e.get("author", "")
+    if isinstance(author, list):
+        author = author[0] if author else ""
+    if not isinstance(author, str):
+        raise TypeError
+    return surname(re.split(r"\s+and\s+", author, maxsplit=1, flags=re.IGNORECASE)[0])
+
+
 def compare(e, r):
     diffs = []
     if e.get("title") and similarity(e["title"], r["title"]) < 0.88:
         diffs.append("title")
-    author = surname(e.get("author", "").split(" and ")[0])
+    author = first_surname(e)
     if author and author not in map(surname, r["authors"][:3]):
         diffs.append("author" if r["authors"] else "unknown author")
     if e.get("year"):
@@ -1188,19 +1454,38 @@ def compare(e, r):
 
 def verify(e, o, h):
     title = e.get("title", "")
-    ref = next((k + ":" + e[k] for k in ("doi", "arxiv", "openreview", "github") if e.get(k)), "")
-    if not ref and re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?", e.get("eprint", "")):
-        ref = "arxiv:" + e["eprint"]
     url = clean_url(e.get("url", ""))
-    if not ref:
-        for host, kind in [
-            ("doi.org/", "doi"),
-            ("arxiv.org/abs/", "arxiv"),
-            ("github.com/", "github"),
-            ("openreview.net/forum?id=", "openreview"),
+    doi = re.sub(
+        r"^(?:doi:\s*)?(?:https?://(?:dx\.)?doi\.org/)?",
+        "",
+        e.get("doi", "").strip(),
+        flags=re.IGNORECASE,
+    )
+    aid = re.sub(
+        r"^(?:arxiv:\s*|https?://arxiv\.org/abs/)",
+        "",
+        (e.get("arxiv") or e.get("eprint", "")).strip(),
+        flags=re.IGNORECASE,
+    )
+    if doi:
+        ref = "doi:" + doi
+    elif e.get("arxiv") or re.fullmatch(ARXIV_ID, aid):
+        ref = "arxiv:" + aid
+    elif e.get("openreview"):
+        ref = "openreview:" + e["openreview"]
+    elif e.get("github"):
+        ref = "github:" + e["github"]
+    else:
+        ref = ""
+        for pattern, kind in [
+            (r"https?://(?:dx\.)?doi\.org/(.+)", "doi"),
+            (r"https?://arxiv\.org/abs/(.+)", "arxiv"),
+            (r"https://github\.com/([\w-]+/[\w.-]+)/?", "github"),
+            (r"https://openreview\.net/forum\?id=([\w-]+)", "openreview"),
         ]:
-            if url.startswith("https://" + host):
-                ref = kind + ":" + url.split(host)[1]
+            if match := re.fullmatch(pattern, url):
+                ref = kind + ":" + match[1]
+                break
     if ref:
         status, r = lookup(ref, o, h)
         if r:
@@ -1219,14 +1504,19 @@ def verify(e, o, h):
             return {"status": "unchecked", "reason": "insufficient ID responses"}
     answered = set()
     near = {}
-    who = surname(e.get("author", "").split(" and ")[0])
+    who = first_surname(e)
     if title:
         for q in [title, title + " " + who] if who else [title]:
-            for wave in ("crossref hf-papers arxiv", "openalex semantic-scholar dblp openreview europepmc"):
+            for wave in (
+                "crossref hf-papers arxiv",
+                "openalex semantic-scholar dblp openreview europepmc",
+            ):
                 start = len(h)
                 candidates = run_sources(wave.split(), q, o, h)
                 answered.update(
-                    x["source"] for x in h[start:] if x["source"] in GENERAL and x["state"] == "ok"
+                    x["source"]
+                    for x in h[start:]
+                    if x["source"] in GENERAL and x["state"] == "ok"
                 )
                 for row in candidates:
                     if similarity(title, row.title) < 0.88:
@@ -1234,19 +1524,31 @@ def verify(e, o, h):
                     diffs = compare(e, asdict(row))
                     if ref:
                         diffs.append("identifier")
-                    near = {"source": row.source, "url": row.url, "differences": diffs}
+                    candidate = {
+                        "source": row.source,
+                        "url": row.url,
+                        "differences": diffs,
+                    }
                     if not diffs:
-                        return dict(status="verified", **near)
+                        return dict(status="verified", **candidate)
+                    if not near or not any(x.startswith("unknown") for x in diffs):
+                        near = candidate
     if url and not ref:
         state, page = attempt("web", lambda: public_page(url), o.timeout)
         h.append({"source": "web", "state": state, "count": int(state == "ok")})
         if state == "ok":
             actual = page.first("citation_title") or page.first("title")
-            if title and similarity(title, actual) >= 0.88 and not (e.get("year") or e.get("author")):
+            if (
+                title
+                and similarity(title, actual) >= 0.88
+                and not (e.get("year") or e.get("author"))
+            ):
                 return {"status": "verified", "url": url}
             if e.get("type") in ("misc", "online"):
                 return {"status": "web", "url": url}
-    if len(answered) < 3 or any(x.startswith("unknown") for x in near.get("differences", [])):
+    if len(answered) < 3 or any(
+        x.startswith("unknown") for x in near.get("differences", [])
+    ):
         return dict(status="unchecked", **near)
     return dict(status="mismatch" if near else "unresolved", **near)
 
@@ -1260,6 +1562,11 @@ def cache_key(entry):
 def cite(o, h):
     results = []
     for i, e in enumerate(entries(o), 1):
+        if not isinstance(e, dict):
+            results.append(
+                {"key": str(i), "status": "unchecked", "reason": "invalid reference"}
+            )
+            continue
         e = sanitize(e)
         key = e.get("key", str(i))
         if e.get("missing"):
@@ -1272,7 +1579,7 @@ def cite(o, h):
         else:
             try:
                 result = sanitize(verify(e, o, h))
-            except (KeyError, ValueError, TypeError):
+            except (KeyError, ValueError, TypeError, AttributeError, IndexError):
                 result = {"status": "unchecked", "reason": "invalid reference"}
             if not o.no_cache and result["status"] != "unchecked":
                 cache.parent.mkdir(parents=True, exist_ok=True)
@@ -1286,7 +1593,9 @@ def cite(o, h):
         raise ValueError
     return {
         "items": results,
-        "problem_count": sum(r["status"] in ("missing", "unresolved", "mismatch") for r in results),
+        "problem_count": sum(
+            r["status"] in ("missing", "unresolved", "mismatch") for r in results
+        ),
         "unchecked_count": sum(r["status"] == "unchecked" for r in results),
     }
 
@@ -1300,12 +1609,13 @@ def report(o):
             "all": ["academic", "code", "community", "cn", "regulatory"],
         }.get(o.profile, [o.profile])
         names = o.sources or [
-            n for n, s in registry.items() if s.platform_group in groups and n != "arxiv-abs"
+            n
+            for n, s in registry.items()
+            if s.platform_group in groups and n != "arxiv-abs"
         ]
         if "arxiv-abs" in names:
             raise ValueError
-        names = [n for n in names if n != "local-pulse"]
-        if o.local_pulse and Path(o.local_pulse).is_dir():
+        if not o.sources and o.local_pulse and Path(o.local_pulse).is_dir():
             names.append("local-pulse")
         rows = run_sources(names, o.query, o, h) if names else []
         data = {
@@ -1338,17 +1648,23 @@ def report(o):
         summary=summary,
         retrieved_at=datetime.now(UTC).isoformat(),
     )
+    if o.command == "fulltext" and data["status"] == "unavailable":
+        return sanitize(data), 3
     return sanitize(data), 4 if data.get("problem_count") else 0 if answered else 3
 
 
 def escape(value):
-    return html.escape(" ".join(value.split())).replace("[", "&#91;").replace("]", "&#93;")
+    return (
+        html.escape(" ".join(value.split())).replace("[", "&#91;").replace("]", "&#93;")
+    )
 
 
 def markdown(d):
     lines = ["| Source | State | Count | Reason |", "|---|---|---:|---|"]
     for r in d["sources"]:
-        lines.append(f"| {r['source']} | {r['state']} | {r['count']} | {r.get('error_class', '')} |")
+        lines.append(
+            f"| {r['source']} | {r['state']} | {r['count']} | {r.get('error_class', '')} |"
+        )
     lines.extend(["", f"Answered {d['summary']['answered']} · {d['retrieved_at']}", ""])
     for r in d.get("items", []):
         lines.append(
@@ -1363,8 +1679,13 @@ def markdown(d):
             lines.append("  " + escape(r["snippet"]))
         if r.get("differences"):
             lines.append("  " + str(r["differences"]))
-    rest = {k: v for k, v in d.items() if k not in ("sources", "items", "tried", "text")}
-    lines.extend("    " + line for line in json.dumps(rest, ensure_ascii=False, indent=2).splitlines())
+    rest = {
+        k: v for k, v in d.items() if k not in ("sources", "items", "tried", "text")
+    }
+    lines.extend(
+        "    " + line
+        for line in json.dumps(rest, ensure_ascii=False, indent=2).splitlines()
+    )
     lines.extend("    " + line for line in d.get("text", "").splitlines())
     return "\n".join(lines)
 
@@ -1377,20 +1698,34 @@ def main(args=None):
         s.add_argument("query")
         s.add_argument("--format", choices=["md", "json"], default="md")
         s.add_argument("--timeout", type=float, default=25)
-        s.set_defaults(days=None, limit=10, include_auth_sources=False, sources=None, hub="models")
+        s.set_defaults(
+            days=None, limit=10, include_auth_sources=False, sources=None, hub="models"
+        )
         if cmd in ("get", "search"):
             s.add_argument("--sources")
         if cmd == "search":
-            s.add_argument("--local-pulse", default=os.getenv("RESEARCH_LOCAL_PULSE_DIR"))
+            s.add_argument(
+                "--local-pulse", default=os.getenv("RESEARCH_LOCAL_PULSE_DIR")
+            )
             s.add_argument("--days", type=int)
             s.add_argument(
                 "--profile",
-                choices=["academic", "code", "community", "cn", "regulatory", "all", "tech"],
+                choices=[
+                    "academic",
+                    "code",
+                    "community",
+                    "cn",
+                    "regulatory",
+                    "all",
+                    "tech",
+                ],
                 default="academic",
             )
             s.add_argument("--limit", type=int, default=10)
             s.add_argument("--include-auth-sources", action="store_true")
-            s.add_argument("--hub", choices=["models", "datasets", "spaces"], default="models")
+            s.add_argument(
+                "--hub", choices=["models", "datasets", "spaces"], default="models"
+            )
         elif cmd == "fulltext":
             s.add_argument("--max-chars", type=int, default=80000)
             s.add_argument("--last-page", type=int, default=60)
@@ -1417,7 +1752,13 @@ def main(args=None):
             if not 1 <= o.max_chars <= 200000 or not 1 <= o.last_page <= 200:
                 raise ValueError
             if o.out:
-                checked_path(o.out)
+                target = checked_path(o.out)
+                if (
+                    target.exists()
+                    or not target.parent.is_dir()
+                    or Path(o.out).expanduser().is_symlink()
+                ):
+                    raise ValueError
         d, status = report(o)
     except (ValueError, KeyError, TypeError, OSError, AttributeError, RecursionError):
         p.error("invalid reference, options or file")
