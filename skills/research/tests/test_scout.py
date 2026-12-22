@@ -91,6 +91,96 @@ class Contracts(unittest.TestCase):
         self.assertEqual(headers["Accept"], "application/json")
         self.assertEqual(row.authors, ("Li",))
 
+    def test_exit_contract(self):
+        docs = {
+            "main.tex": r"\cite{missing}\bibliography{refs}",
+            "refs.bib": "@article{other,title={Example}}",
+        }
+        with patch.object(Path, "read_text", lambda p: docs[p.name]):
+            rc, d = self.command("cite-check", "main.tex", "--no-cache")
+        self.assertEqual(
+            (rc, d["items"][0]["status"], d["answered_sources"]), (4, "missing", [])
+        )
+        with patch.object(s, "entries", return_value=[{}]):
+            rc, d = self.command("cite-check", "refs.json", "--no-cache")
+            self.assertEqual(
+                (rc, d["unchecked_count"], d["answered_sources"]), (3, 1, [])
+            )
+            with (
+                patch.object(Path, "is_file", return_value=True),
+                patch.object(Path, "read_text", return_value='{"status":"verified"}'),
+            ):
+                rc, d = self.command("cite-check", "refs.json")
+                self.assertEqual((rc, d["answered_sources"]), (0, ["cache"]))
+
+    def test_exit_guidance(self):
+        body = (Path(__file__).resolve().parents[1] / "SKILL.md").read_text()
+        rows = {
+            int(line[7]): line.lower()
+            for line in body.splitlines()
+            if line.startswith("| Exit ")
+        }
+        self.assertEqual(set(rows), {0, 2, 3, 4})
+        self.assertIn("missing keys", rows[4])
+        self.assertNotIn("missing keys", rows[3])
+        self.assertIn("fulltext", rows[3])
+        self.assertIn("cache", rows[0])
+        self.assertIn("local-pulse", rows[0])
+
+    def test_openalex_incomplete_authorships(self):
+        for authors, expected in [
+            ([{"author": {"display_name": "  "}}], ()),
+            ([None, 7, {"author": {"display_name": " Li "}}], ("Li",)),
+            ([{"author": 42}, {"author": {"display_name": True}}], ()),
+        ]:
+            paper = {
+                "id": "https://openalex.org/W1",
+                "title": "Example",
+                "authorships": authors,
+            }
+            with (
+                self.subTest(authors=authors),
+                patch.object(s, "api", return_value={"results": [paper]}),
+            ):
+                (row,) = s.Adapter(s.registry["openalex"]).fetch("test", opts())
+                self.assertEqual(row.authors, expected)
+                self.assertEqual(
+                    s.compare({"author": "Li"}, s.asdict(row)),
+                    [] if expected else ["unknown author"],
+                )
+
+    def test_nullable_author_and_blank_identifiers(self):
+        for author in (None, [None]):
+            with (
+                self.subTest(author=author),
+                patch.object(s, "lookup", return_value=("ok", s.asdict(obs()))),
+            ):
+                self.assertEqual(
+                    s.verify({"author": author, "doi": "10.1234/x"}, opts(), [])[
+                        "status"
+                    ],
+                    "verified",
+                )
+        for field in ("arxiv", "openreview", "github"):
+            with (
+                self.subTest(field=field),
+                patch.object(s, "run_sources", return_value=[obs()]) as search,
+            ):
+                result = s.verify({field: "   ", "title": obs().title}, opts(), [])
+                self.assertEqual(result["status"], "verified")
+                self.assertEqual(search.call_args.args[1], obs().title)
+        for entry, ref in [
+            ({"arxiv": "  ", "eprint": "2402.14207"}, "arxiv:2402.14207"),
+            ({"github": " org/repo "}, "github:org/repo"),
+            ({"openreview": " paper "}, "openreview:paper"),
+        ]:
+            with (
+                self.subTest(entry=entry),
+                patch.object(s, "lookup", return_value=("uncertain", {})) as lookup,
+            ):
+                s.verify(entry, opts(), [])
+                self.assertEqual(lookup.call_args.args[0], ref)
+
     def test_null_metadata(self):
         entry = dict.fromkeys(["doi", "arxiv", "eprint", "url", "title"])
         with patch.object(s, "run_sources", return_value=[obs()]) as search:
@@ -437,6 +527,10 @@ class Contracts(unittest.TestCase):
             db.execute("create table works(title,url)")
             db.execute("insert into works values('test2','https://example.org/b')")
             db.commit()
+        rc, d = self.command(
+            "search", "test", "--sources", "local-pulse", "--local-pulse", str(root)
+        )
+        self.assertEqual((rc, d["answered_sources"]), (0, ["local-pulse"]))
         before = {f: f.stat().st_mtime_ns for f in root.rglob("*")}
         rc, d = self.command(
             "search", "test", "--profile", "cn", "--local-pulse", str(root)

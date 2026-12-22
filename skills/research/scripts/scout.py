@@ -402,12 +402,21 @@ def record(
 
     def name(a):
         if isinstance(a, str):
-            return a
-        return (
-            a.get("name")
-            or a.get("text")
-            or (a.get("author") or {}).get("display_name")
-            or " ".join(filter(None, [a.get("given"), a.get("family")]))
+            return a.strip()
+        if not isinstance(a, dict):
+            return ""
+        nested = a.get("author")
+        for value in (
+            a.get("name"),
+            a.get("text"),
+            nested.get("display_name") if isinstance(nested, dict) else None,
+        ):
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        return " ".join(
+            part.strip()
+            for part in (a.get("given"), a.get("family"))
+            if isinstance(part, str) and part.strip()
         )
 
     ids = {k: str(v) for k, v in ids.items() if v}
@@ -1434,6 +1443,8 @@ def first_surname(e):
     author = e.get("author", "")
     if isinstance(author, list):
         author = author[0] if author else ""
+    if author is None:
+        return ""
     if not isinstance(author, str):
         raise TypeError
     return surname(re.split(r"\s+and\s+", author, maxsplit=1, flags=re.IGNORECASE)[0])
@@ -1467,20 +1478,21 @@ def verify(e, o, h):
         (e.get("doi") or "").strip(),
         flags=re.IGNORECASE,
     )
+    arxiv = (e.get("arxiv") or "").strip()
     aid = re.sub(
         r"^(?:arxiv:\s*|https?://arxiv\.org/abs/)",
         "",
-        (e.get("arxiv") or e.get("eprint") or "").strip().rstrip("/"),
+        (arxiv or (e.get("eprint") or "").strip()).rstrip("/"),
         flags=re.IGNORECASE,
     )
     if doi:
         ref = "doi:" + doi
-    elif e.get("arxiv") or re.fullmatch(ARXIV_ID, aid):
+    elif aid and (arxiv or re.fullmatch(ARXIV_ID, aid)):
         ref = "arxiv:" + aid
-    elif e.get("openreview"):
-        ref = "openreview:" + e["openreview"]
-    elif e.get("github"):
-        ref = "github:" + e["github"]
+    elif openreview := (e.get("openreview") or "").strip():
+        ref = "openreview:" + openreview
+    elif github := (e.get("github") or "").strip():
+        ref = "github:" + github
     else:
         ref = ""
         for pattern, kind in [

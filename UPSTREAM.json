@@ -170,17 +170,17 @@
       "files": {
         "LICENSE": "a1f8263fea573598473275e7371bfc6fc86f38d3ad5d72440b8bfa3356d3e779",
         "NOTICE": "2ed8af6cd5efcb34ea3e875f586edf227b48f8dc8d402ab5ccac8551da1c3702",
-        "SKILL.md": "4c345608d15ef754e02a606d024589598bc432412728c4498438353880236a41",
+        "SKILL.md": "339537e89aabb78d5ff59ceb53115ed06a4898fb8d3e58ec1640ee82fab643e9",
         "agents/openai.yaml": "63a2d10ad3a5ea8e4559174e02407ca2a09fc721994689a7bf1afd7ddd96d1f3",
         "references/methodology-and-anti-patterns.md": "e78d333058d3f9cafcd843c0b0d4af2f627e8d2799bb93d1c11f9d04edbf8ec5",
         "references/report-contracts.md": "ef307d143dfc683b172151b503e4b7ec15dcf312de8e0748746605145420429d",
         "references/source-profiles.md": "dc1c1b19cc4215befaf826850de7d5843aee301903303e6ef5f8369a5b734b27",
         "references/sources.md": "d4d007683e72c028c6f27494baa1c3caea88a54881308d74ad1a0bc9b3f220c8",
         "references/verification-and-citations.md": "67a5a32f223cf4b06711566b4bafd76381bb818f819731d52b60ef8594f24938",
-        "scripts/scout.py": "c5c6fc0f4c0a0bda0092378ff4ad070a3ccea4d9597425816923ec8eedac35bf",
-        "tests/test_scout.py": "c667d21c2d933a5cc79d9afc4d69f36693669d994cad810743d26c387928c607"
+        "scripts/scout.py": "3c7855b538494e12a5f07f04de3a52fd3ee1d1ec0ec4044ce2fb36563d7901ef",
+        "tests/test_scout.py": "75ae97a754626407fcaeff983e12dc551e3a0d84ea352668c097ef6d54195390"
       },
-      "snapshot_sha256": "db639a23e27f75548b625bbb11d9fbda1c5d41089d26564b66611ba27869d687"
+      "snapshot_sha256": "673c334ce2b59efa046182b1c041c0dce8489a78b87a57bbd8ed77cbd1cfcc5a"
     },
     {
       "name": "retro",

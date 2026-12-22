@@ -109,10 +109,10 @@ Finish after the delivery gate passes or retain a draft listing failed checks.
 
 | Signal | Next action | Report |
 | --- | --- | --- |
-| Exit 0 | Inspect each source and unchecked count even on success | Include empty results and partial coverage |
+| Exit 0 | With at least one `ok` or `not-found` response and no exit 3 or 4 condition, inspect unchecked items | Include empty results, partial coverage and successful local-pulse or cache reads |
 | Exit 2 | Correct flags, reference syntax or input path once, then stop if invalid | Identify any remaining input error |
-| Exit 3 | Check for missing keys or local-only results before trying another provider | Distinguish no responding source from no extract |
-| Exit 4 | Compare mismatches, unresolved records and missing keys with originals. Preserve the input | Count problems and list field differences by key |
+| Exit 3 | For unavailable fulltext seek an open copy even if metadata answered. Otherwise no source answered and problem_count is zero. Check inputs and provider health | List skipped or unavailable sources and entries without queryable fields |
+| Exit 4 | Mismatches, unresolved records or missing keys take priority over answer counts. Check originals | Count problems and list field differences by key |
 | `unavailable`, timeout or 429 circuit | Respect backoff and switch providers | Record state, error_class if present and fallback |
 | `abstract_only` or `truncated` | Limit claims to visible text. Seek an open copy or increase `--max-chars` within budget | Label the extract and list unread details |
 | `skipped` | Keep missing authorization, contact or client restrictions in place. Try public search | Identify omitted coverage |
@@ -125,7 +125,7 @@ Read only matching sections once. For a full workflow use the contents list at t
 | When | Where | Not-When |
 | --- | --- | --- |
 | Design queries, expand seeds or investigate bias | [Query design](references/methodology-and-anti-patterns.md#query-design), [snowballing](references/methodology-and-anti-patterns.md#snowballing), [SIFT](references/methodology-and-anti-patterns.md#lateral-reading), [ACH](references/methodology-and-anti-patterns.md#competing-hypotheses), [R01–R10](references/methodology-and-anti-patterns.md#failure-checks) | Known official text with a simple exception check |
-| Select sources and permitted access | [Profiles](references/source-profiles.md#profile-routing), [limits](references/source-profiles.md#provider-terms), [clients](references/source-profiles.md#optional-clients), [local inputs](references/source-profiles.md#local-pulse-hook) | Default citation audit |
+| Select sources and permitted access | [Profiles](references/source-profiles.md#profile-routing), [env & pacing](references/source-profiles.md#rate-limits-and-env), [provider terms](references/source-profiles.md#provider-terms), [clients](references/source-profiles.md#optional-clients), [local inputs](references/source-profiles.md#local-pulse-hook) | Default citation audit |
 | Verify claims or references | [Tiers](references/verification-and-citations.md#evidence-tiers), [certainty](references/verification-and-citations.md#certainty), [publication](references/verification-and-citations.md#publication-status), [extracts](references/verification-and-citations.md#full-text-extraction), [citation verdicts](references/verification-and-citations.md#cite-check-rules) | Checking transport limits |
 | Draft and check delivery | [A](references/report-contracts.md#a-fact-or-specification), [B](references/report-contracts.md#b-comparison), [C](references/report-contracts.md#c-literature-review), [D](references/report-contracts.md#d-citation-audit), [health](references/report-contracts.md#source-health), [gate](references/report-contracts.md#delivery-gate), [handoff](references/report-contracts.md#handoff) | Gathering initial leads |
 | Trace design decisions, API precedents or rights | [Sources](references/sources.md) | Routine research |
