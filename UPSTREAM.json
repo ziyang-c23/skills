@@ -466,7 +466,7 @@
         "references/sources.md: Distinguish bibliography from licensed content and document terms",
         "references/standards-and-dimensions.md: Limit PolyForm project to bibliographic context and clarify verb usage"
       ],
-      "snapshot_sha256": "277592143121ed56641cee0d2def51af7ad9df7a9d0664194f2ff9264f8f2c51",
+      "snapshot_sha256": "2a4d3030bc22d04ba3968241cdebbac362fd829e41bdaf8c5fb04a216ab73d91",
       "license": "MIT for original content. External references retain their own licenses. See LICENSE and NOTICE.",
       "files": {
         "LICENSE": "758a0c801ad56e33dfb0b92d84c157f50190926e2f29515995c5850fbe7aab00",
@@ -494,7 +494,7 @@
         "references/wikipedia-signs-en-zh.md: Add contributors, permanent revisions, adaptation statement and CC BY-SA 4.0 terms",
         "references/zh-deai-catalog.md: Replace inherited heuristics with original editorial questions and examples"
       ],
-      "snapshot_sha256": "169d4e926ec3e118721350496beee72ccdde712d55d2c397f360bafc64cd362d",
+      "snapshot_sha256": "2de2a24f1188ddfd728ea8616e91376d4731efcce2aebdad52b162ea6468c2b7",
       "license": "MIT for original content. External references retain their own licenses. See LICENSE and NOTICE.",
       "exceptions": {
         "references/wikipedia-signs-en-zh.md": "CC-BY-SA-4.0, adapted from English and Chinese Wikipedia contributors, oldid=1392665522 and oldid=96170373"

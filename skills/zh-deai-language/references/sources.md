@@ -54,13 +54,13 @@
 
 ## 参考项目许可记录
 
-SRC-071 至 SRC-080 涉及的作品未核得开放许可，已排除其文本、分类和例句，不提供转载。
-SRC-083 未查到明确的仓库许可。SRC-087 的许可为 CC-BY-SA-4.0。两者均只列书目信息，不采用正文、框架或例句。
+未核得开放许可的作品，其文本、分类和例句均不收录，也不提供转载。
+SRC-040 未查到明确的仓库许可。SRC-044 的许可为 CC-BY-SA-4.0。两者均只列书目信息，不采用正文、框架或例句。
 
-- SRC-081 [hardikpandya/stop-slop (MIT)](https://github.com/hardikpandya/stop-slop)
-- SRC-082 [worldwonderer/oh-story-claudecode (MIT)](https://github.com/worldwonderer/oh-story-claudecode)
-- SRC-083 [hylarucoder/ai-flavor-remover (未见明确许可)](https://github.com/hylarucoder/ai-flavor-remover)
-- SRC-084 [KKKKhazix/khazix-skills (MIT)](https://github.com/KKKKhazix/khazix-skills/tree/main/khazix-writer)
-- SRC-085 [jiji262/humanizer-chinese (MIT)](https://github.com/jiji262/humanizer-chinese)
-- SRC-086 [taxueseek/plainspoken-writing (MIT)](https://github.com/taxueseek/plainspoken-writing)
-- SRC-087 [allenloves/de-ai-tone (CC-BY-SA-4.0)](https://github.com/allenloves/de-ai-tone)
+- SRC-038 [hardikpandya/stop-slop (MIT)](https://github.com/hardikpandya/stop-slop)
+- SRC-039 [worldwonderer/oh-story-claudecode (MIT)](https://github.com/worldwonderer/oh-story-claudecode)
+- SRC-040 [hylarucoder/ai-flavor-remover (未见明确许可)](https://github.com/hylarucoder/ai-flavor-remover)
+- SRC-041 [KKKKhazix/khazix-skills (MIT)](https://github.com/KKKKhazix/khazix-skills/tree/main/khazix-writer)
+- SRC-042 [jiji262/humanizer-chinese (MIT)](https://github.com/jiji262/humanizer-chinese)
+- SRC-043 [taxueseek/plainspoken-writing (MIT)](https://github.com/taxueseek/plainspoken-writing)
+- SRC-044 [allenloves/de-ai-tone (CC-BY-SA-4.0)](https://github.com/allenloves/de-ai-tone)
