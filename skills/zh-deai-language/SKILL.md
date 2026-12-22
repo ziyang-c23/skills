@@ -12,11 +12,11 @@ description: 润色中文文章、技术说明、论文和评审回复，去 AI 
 纯诊断也要读对应细则。多场景取并集，先按段落用途分轨。缺页时说明缺少哪项依据，不伪称已核。
 
 - 所有任务先读[操作协议](./references/rewrite-protocol-and-guardrails.md)，联用加读其中的联合校订部分。
-- 词句润色读[逐项词库](./references/lexicon.md)和[中文改写卡](./references/zh-deai-catalog.md)的 B1–B9。
-- 句式与篇章问题读同一改写卡 C1–C8、D1–D9，先查反例再定性。
+- 词句润色读[逐项词库](./references/lexicon.md)和[中文改写卡](./references/zh-deai-catalog.md)的 B1–B11（含无增益装腔前缀与自造长名词块）。
+- 句式与篇章问题读同一改写卡 C1–C8、D1–D10（含开题与方案防御性过度细化），先查反例再定性。
 - 百科与翻译稿读[双语索引](./references/wikipedia-signs-en-zh.md) A0–A3。
 - 引用、回复和格式残留加读索引 A4–A8，溯源读[来源表](./references/sources.md)。
-- 工科引言、国内外综述、实验消融、架构文档、审稿回复逐一对照[对应场景](./references/cases.md#工科引言)。
+- 工科引言、国内外综述、实验消融、架构文档、审稿回复、工科开题方案逐一对照[对应场景](./references/cases.md#工科引言)。
 - 学术联用先读[学术入口](../zh-academic-style/SKILL.md)及其场景要求，末轮查[联合示例](../zh-academic-style/references/precision.md)。
 
 ## 定轨与红线

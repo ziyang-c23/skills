@@ -26,6 +26,7 @@
 - SRC-018 [CY/T 173—2019 学术出版规范 关键词编写规则](https://hbba.sacinfo.org.cn/stdDetail/5e5296c079bcabc7d8215c53a550af5ba92f11629a8b2bfd61e3fe1acf6db08d)
 - SRC-019 [CY/T 119—2015 学术出版规范 科学技术名词](https://hbba.sacinfo.org.cn/stdDetail/aaa1659c2aa8a4f11f20a425f0341864)
 - SRC-020 [CY/T 122—2015 学术出版规范 引文](https://hbba.sacinfo.org.cn/stdDetail/28ba71f276e8e2ccd357045841ce4d42)
+- SRC-038 [GB/T 10112—2019 术语工作 原则与方法](https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=0A63743C8C1993736445B41545925CFF) — 2019-08-30 发布，2020-03-01 实施，现行；确立术语命名与定义的单义性、透明性、简明性、派生性、稳定性与合乎语言习惯原则，限制生造冗长非通行复合词；国家标准题录公开（原文版权归国家标准化管理委员会），快照 2026-12-23。
 
 ## 官方查询与术语
 
@@ -55,3 +56,10 @@
 - SRC-035 [WenyuChiou/academic-writing-skills (zh-cn, MIT)](https://github.com/WenyuChiou/academic-writing-skills)
 - SRC-036 [peta-webster/thuthesis-authoring (MIT)](https://github.com/peta-webster/thuthesis-authoring)
 - SRC-037 [Master-cai/Research-Paper-Writing-Skills (MIT)](https://github.com/Master-cai/Research-Paper-Writing-Skills)
+
+## 学术简明性与术语实证研究
+
+- SRC-039 [The readability of scientific texts is decreasing over time (Plavén-Sigray et al., eLife 2017 / PMC5584989)](https://pmc.ncbi.nlm.nih.gov/articles/PMC5584989/) — 分析 1881—2015 年逾 70 万篇科学摘要，证实广义学术行话与复杂名词化趋势持续拉低科技文献可读性；CC BY 4.0（eLife / PMC 开放获取），快照 2026-12-23。
+- SRC-040 [Specialized terminology reduces the number of citations of scientific papers (Martínez & Mammola, Proceedings of the Royal Society B 2021 / PMC8059506)](https://pmc.ncbi.nlm.nih.gov/articles/PMC8059506/) — 分析 2.1 万余篇跨学科论文，证实题名与摘要中过度堆砌生僻术语与引用量呈显著负相关；PMC 公开全文（DOI:10.1098/rspb.2020.2581，原文权利归出版方/作者所有，仅作实证参考），快照 2026-12-23。
+- SRC-041 [Do LLMs write like humans? Variation in grammatical and rhetorical styles (Reinhart et al., PNAS 2025 / arXiv:2410.16107)](https://arxiv.org/abs/2410.16107) — 实证指出指令微调大模型系统性过度使用名词化、高信息密度名词短语与分词从句；arXiv / PNAS 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
+- SRC-042 [A Long Way to Go: Investigating Length Correlations in RLHF (Singhal et al., 2023 / COLM 2024, arXiv:2310.03716)](https://arxiv.org/abs/2310.03716) — 实证揭示 RLHF 奖励模型将篇幅长度与冗余细化误判为高质量，构成开题与方案阶段防御性过度细化的对齐诱因；arXiv 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
