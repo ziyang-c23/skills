@@ -625,6 +625,32 @@ class Contracts(unittest.TestCase):
                 s.fulltext(opts(query="10.1234/abc"), [])["extractor"], ["pmc-xml"]
             )
 
+    def test_upstream_snapshot(self):
+        root = Path(__file__).resolve().parents[1]
+        manifest = root.parent.parent / "UPSTREAM.json"
+        if not manifest.exists():
+            self.skipTest("Standalone distribution without repository manifest")
+
+        skills = json.loads(manifest.read_text(encoding="utf-8"))["skills"]
+        entries = [item for item in skills if item["name"] == "research"]
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        self.assertEqual(entry["path"], "skills/research")
+        files = {
+            path.relative_to(root).as_posix(): hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
+            for path in root.rglob("*")
+            if path.is_file() and path.parent.name != "__pycache__"
+        }
+        self.assertEqual(files.keys(), entry["files"].keys())
+        snapshot = hashlib.sha256()
+        for name in sorted(files, key=lambda name: name.encode("utf-8")):
+            with self.subTest(file=name):
+                self.assertEqual(files[name], entry["files"][name])
+            snapshot.update(files[name].encode("ascii"))
+        self.assertEqual(snapshot.hexdigest(), entry["snapshot_sha256"])
+
     def test_package(self):
         import re
 
