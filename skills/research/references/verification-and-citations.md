@@ -1,9 +1,10 @@
 # Verification and citations
 
 - [Evidence tiers](#evidence-tiers)
-- [Fulltext and tiers](#fulltext-and-tiers)
+- [Certainty](#certainty)
+- [Publication status](#publication-status)
+- [Full-text extraction](#full-text-extraction)
 - [Cite-check rules](#cite-check-rules)
-- [Report template](#report-template)
 
 ## Evidence tiers
 
@@ -17,10 +18,47 @@
 Locate the original for each material claim. Record disagreements with dates and versions.
 An official announcement can establish what was announced. Test performance claims independently.
 Two indexes pointing to one paper count as one underlying piece of evidence.
-Rank fusion adds each source's weight divided by 60 plus its best rank.
+Rank fusion adds weight / (60 + best rank) for each source.
 Inspect aliases before treating similarly titled works as the same publication.
 
-## Fulltext and tiers
+Use question-specific evidence levels in the spirit of OCEBM (SRC-026).
+A release note can establish the announced version. A comparative effect needs a controlled experiment.
+For grey literature record editorial control and retrievability separately (Garousi, SRC-017).
+
+| Grey tier | Examples | Check |
+| --- | --- | --- |
+| First | Institutional white paper or technical report | Named authors, methods and archived edition |
+| Second | Annual report, presentation or project release notes | Issuer, revision and independent checks on promotional claims |
+| Third | Blog, forum post or informal exchange | Original author and context, then seek reproducible evidence |
+
+## Certainty
+
+Use a GRADE-inspired judgment per outcome (SRC-027). This compact assessment cannot substitute for formal GRADE review.
+Start with the strongest relevant design. Give matched independent replication more weight than indirect testimony.
+Record every serious limitation and explain how it changes the conclusion.
+
+| Downgrade | Example | Check before retaining confidence |
+| --- | --- | --- |
+| Risk of bias | Vendor chose all baselines | Independent matched comparison |
+| Inconsistency | Replications disagree | Comparable protocol and versions |
+| Indirectness | Other hardware or dataset | Target workload evidence |
+| Imprecision | Tiny sample or missing denominator | Counts and uncertainty interval |
+| Publication bias | Only successful cases published | Registered outcomes and null findings |
+
+Use High for robust direct support, Moderate when a limitation may change the estimate,
+Low when substantial uncertainty remains and Very Low when the direction itself is uncertain.
+With no supporting passage, abstain. A low rating still requires evidence.
+
+## Publication status
+
+1. Tag an unreviewed manuscript `[Preprint]` with its revision. Search by title and first author for a Version of Record (VoR).
+2. Compare methods, sample sizes and conclusions across editions. Cite the version actually supporting the claim.
+3. For essential results check the publisher, Crossmark and available Retraction Watch updates by DOI (SRC-018 through SRC-020).
+4. Record check date and notice locator. An absent Crossmark badge leaves status open.
+5. Exclude retracted findings from positive support. For corrections use the amended passage and describe the change.
+   Flag expressions of concern or unavailable checks and seek independent replication.
+
+## Full-text extraction
 
 Use `fulltext` for a passage after checking the identifier.
 Inspect tried, extractor, char_count and truncated in JSON.
@@ -38,9 +76,13 @@ The default cap is 80,000 characters. Set `--max-chars` up to 200,000.
 Optional readers receive `--last-page` with a default of 60.
 Use `--out` with a fresh file under `$HOME/tmp` for long text.
 Read only relevant passages. Mark a short or blocked extract as unavailable.
-For abstract_only, attribute only claims in the abstract. Keep experimental details pending.
+Use the extractor field to distinguish a metadata abstract from a complete passage.
 
 ## Cite-check rules
+
+NotFound is an explicit negative answer for an identifier. Unavailable means the request could not settle identity.
+For example, a 404 plus a 429 cannot establish absence. Record the affected key and the restricted provider.
+A successful title query with zero hits counts toward index coverage only.
 
 Supply a BibTeX file, a TeX document, a JSON list or Markdown links.
 Use ordinary braced or quoted BibTeX values. Expand macros and complex nesting first.
@@ -70,34 +112,10 @@ Use a list of author names or a BibTeX string with case-insensitive AND separato
 | unresolved | No qualifying match in the responding indexes. Report their scope. |
 | missing | A cited key lacks a bibliography entry. Reconcile the input. |
 
-Fulltext exits 3 when no extract or abstract is available, even if metadata queries answered.
-Exit 4 flags the last three states. Review unchecked counts even on exit 0.
+For a suspected DOI mismatch compare title, first author and year with the registration and publisher.
+For arXiv compare revision dates before treating a later publication year as an error.
+Keep suggested BibTeX changes in the report with original value, candidate value and supporting field.
+Preserve unresolved items under their original keys. A matching record cannot establish sentence-level support.
+
 Cache keys hash the script and normalized input. Unchecked outcomes are never cached.
-Use `--no-cache` for a fresh check. The default cache is `$HOME/tmp/research-scout-cache`.
-
-## Report template
-
-Copy this outline and replace every placeholder. Keep unsupported claims out of the conclusion.
-
-```markdown
-# Question and answer
-Decision, date checked, version, denominator, time window and scope.
-
-## Findings
-| Claim | Original URL or ID | Section or commit | Tier | Counterexample | Status |
-| --- | --- | --- | --- | --- | --- |
-| Observation | Primary record | Locator | T1 | Conflicting version | Verified |
-
-## Source health
-| Source | State | Count | Reason | Fallback |
-| --- | --- | --- | --- | --- |
-| Provider | skipped | 0 | Contact missing | Official site |
-
-## Coverage
-Entries supplied and checked, unresolved keys, unread passages and restrictions.
-Separate observed results, author statements, community opinions and inference.
-```
-
-Before delivery reconcile all counts, inspect links and flag every contradiction.
-Before a neon-brief handoff remove private paths, credentials, internal names and run history.
-Hold the draft if any sensitive item or sharing permission remains unresolved.
+Treat cached verdicts as historical leads. Use `--no-cache` for a fresh check. The default cache is `$HOME/tmp/research-scout-cache`.

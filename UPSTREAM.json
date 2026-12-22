@@ -147,7 +147,8 @@
       "modifications": [
         "Replace background delegation with read-only research and source health reporting",
         "Add standalone Python search, lookup, full-text retrieval and citation checks with offline tests",
-        "Add English reference guides, source catalog, UI metadata and scoped attribution"
+        "Add English reference guides, source catalog, UI metadata and scoped attribution",
+        "Define four report contracts, document evidence checks and update DBLP and citation handling"
       ],
       "repository": "https://github.com/mattpocock/skills",
       "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e",
@@ -169,15 +170,17 @@
       "files": {
         "LICENSE": "a1f8263fea573598473275e7371bfc6fc86f38d3ad5d72440b8bfa3356d3e779",
         "NOTICE": "2ed8af6cd5efcb34ea3e875f586edf227b48f8dc8d402ab5ccac8551da1c3702",
-        "SKILL.md": "25a410ded4583f645ce0e5de1f1af3916d451e83b033537da00297478bbd483a",
-        "agents/openai.yaml": "097dc2d20d97c23b661e11cb675e9a2e22d5882b65e54cd4e777d8e805ba384c",
-        "references/source-profiles.md": "024a413af6de258688c372525a0c9c3e7bb907bbbf6ae392a3547a43b9a700be",
-        "references/sources.md": "de785179faf24156258b9315dc2d6727e23739090b44c5697b2834f78eacb69e",
-        "references/verification-and-citations.md": "b03a36417cd6b65a8cd8e4f31b382e8a5ee922c2ddec1adf9572a057066db1b9",
-        "scripts/scout.py": "443fa992656f25a040012a8257d33ba6c4160e0bade63ebb85bb048339175abe",
-        "tests/test_scout.py": "742977e2d4f485c3d75e9ef86ad059aa5079aa6db6c4729c2971387aadb2f704"
+        "SKILL.md": "4c345608d15ef754e02a606d024589598bc432412728c4498438353880236a41",
+        "agents/openai.yaml": "63a2d10ad3a5ea8e4559174e02407ca2a09fc721994689a7bf1afd7ddd96d1f3",
+        "references/methodology-and-anti-patterns.md": "e78d333058d3f9cafcd843c0b0d4af2f627e8d2799bb93d1c11f9d04edbf8ec5",
+        "references/report-contracts.md": "ef307d143dfc683b172151b503e4b7ec15dcf312de8e0748746605145420429d",
+        "references/source-profiles.md": "dc1c1b19cc4215befaf826850de7d5843aee301903303e6ef5f8369a5b734b27",
+        "references/sources.md": "d4d007683e72c028c6f27494baa1c3caea88a54881308d74ad1a0bc9b3f220c8",
+        "references/verification-and-citations.md": "67a5a32f223cf4b06711566b4bafd76381bb818f819731d52b60ef8594f24938",
+        "scripts/scout.py": "c5c6fc0f4c0a0bda0092378ff4ad070a3ccea4d9597425816923ec8eedac35bf",
+        "tests/test_scout.py": "c667d21c2d933a5cc79d9afc4d69f36693669d994cad810743d26c387928c607"
       },
-      "snapshot_sha256": "758bdbeeaaf6b2b7a5c36e72e72bbafb670bb05a93c60e18d73e44a8c8e66989"
+      "snapshot_sha256": "db639a23e27f75548b625bbb11d9fbda1c5d41089d26564b66611ba27869d687"
     },
     {
       "name": "retro",

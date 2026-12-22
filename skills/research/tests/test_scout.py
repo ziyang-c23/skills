@@ -75,6 +75,56 @@ class Contracts(unittest.TestCase):
             rc = s.main([*args, "--format", "json"])
         return rc, json.loads(stream.getvalue())
 
+    def test_dblp_v1_json(self):
+        info = {
+            "title": "Index",
+            "url": "https://dblp.org/rec/example",
+            "authors": {"author": {"@pid": "1/2", "text": "Li"}},
+        }
+        data = {
+            "result": {"hits": {"@total": "1", "hit": [{"@id": "1", "info": info}]}}
+        }
+        with patch.object(s, "fetch", return_value=json.dumps(data)) as fetch:
+            (row,) = s.Adapter(s.registry["dblp"]).fetch("test", opts())
+        url, _, headers = fetch.call_args.args
+        self.assertEqual(url.split("?")[0], "https://api.dblp.org/v1/search/publ/api")
+        self.assertEqual(headers["Accept"], "application/json")
+        self.assertEqual(row.authors, ("Li",))
+
+    def test_null_metadata(self):
+        entry = dict.fromkeys(["doi", "arxiv", "eprint", "url", "title"])
+        with patch.object(s, "run_sources", return_value=[obs()]) as search:
+            self.assertEqual(s.verify(entry, opts(), [])["status"], "unchecked")
+            search.assert_not_called()
+            entry["title"] = obs().title
+            self.assertEqual(s.verify(entry, opts(), [])["status"], "verified")
+            self.assertEqual(search.call_args.args[1], obs().title)
+
+    def test_openalex_null_author(self):
+        paper = {
+            "id": "https://openalex.org/W1",
+            "title": "Example",
+            "authorships": [{"author": None}, {"author": {"display_name": "Li"}}],
+        }
+        with patch.object(s, "api", return_value={"results": [paper]}):
+            (row,) = s.Adapter(s.registry["openalex"]).fetch("test", opts())
+        self.assertEqual(row.authors, ("Li",))
+        missing = s.record("Example", paper["id"], authors=[{"author": None}])
+        self.assertEqual(s.compare({"author": "Li"}, missing), ["unknown author"])
+
+    def test_code_alias_slash(self):
+        from dataclasses import replace
+
+        a = obs(code="https://github.com/Org/Repo/")
+        b = replace(
+            obs("dblp", code="https://github.com/org/repo"), title="Independent title"
+        )
+        self.assertEqual(len(s.fuse([a, b])), 1)
+
+    def test_conservative_redaction(self):
+        for value in ("token: foo", "Token = 512", "Authorization: Custom"):
+            self.assertTrue(s.sanitize(value).endswith("[redacted]"))
+
     def test_u1_adapters(self):
         paper = {"title": "test", "id": "2402.14207", "url": "https://example.org/a"}
         fixtures = {
@@ -485,27 +535,44 @@ class Contracts(unittest.TestCase):
 
         root = Path(__file__).resolve().parents[1]
         entry = (root / "SKILL.md").read_text()
-        self.assertTrue(90 <= len(entry.splitlines()) <= 110)
-        self.assertLess(len(entry.encode()), 6000)
-        self.assertTrue(entry.split("---", 2)[2].isascii())
+        self.assertTrue(125 <= len(entry.splitlines()) <= 145)
+        self.assertLess(len(entry.encode()), 10_000)
+        _, metadata, body = entry.split("---", 2)
+        self.assertEqual(metadata.splitlines()[1], "name: research")
+        description = metadata.split("description: ", 1)[1].strip()
+        self.assertLessEqual(len(description), 600)
+        self.assertEqual(len(re.findall(r"[\u3400-\u9fff]+", description)), 6)
+        cjk = r"[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]"
+        self.assertNotRegex(body, cjk)
+        self.assertNotRegex((root / "agents/openai.yaml").read_text(), cjk)
+        self.assertIn("| When | Where | Not-When |", body)
         refs = root / "references"
-        for file in refs.glob("*.md"):
-            self.assertTrue(file.read_text().isascii())
-            self.assertIn("references/" + file.name + "#", entry)
+        files = list(refs.glob("*.md"))
+        self.assertEqual(len(files), 5)
+        for file in files:
+            text = file.read_text()
+            self.assertNotRegex(text, cjk)
+            self.assertNotRegex(text, r"\]\((?!https?://|#)")
+            self.assertRegex(
+                body, r"\]\(references/" + re.escape(file.name) + r"(?:#[-a-z0-9]+)?\)"
+            )
         catalog = (refs / "sources.md").read_text()
+        self.assertIn("Snapshot for every row — 2026-12-22", catalog)
+        self.assertEqual(
+            re.findall(r"^## ([A-G]) ", catalog, re.MULTILINE), list("ABCDEFG")
+        )
         rows = re.findall(
-            r"^\| SRC-(\d+) \| (.+) \| (\d{4}-\d{2}-\d{2}) \| (.+) \|$",
+            r"^\| SRC-(\d{3}) \| \[.+?\]\((https://[^\s]+)\) \| ([^|\n]+) \| ([^|\n]+) \|$",
             catalog,
             re.MULTILINE,
         )
-        self.assertEqual([int(row[0]) for row in rows], list(range(1, 16)))
-        for _, item, day, license_scope in rows:
-            self.assertIn("https://", item)
-            self.assertTrue(license_scope)
-            s.datetime.fromisoformat(day)
+        self.assertEqual([int(row[0]) for row in rows], list(range(1, 91)))
+        self.assertEqual(len({row[1] for row in rows}), 90)
+        for _, _, rights, use in rows:
+            self.assertTrue(rights.strip() and use.strip())
         for project in (
             "anthropics/skills",
-            "agentskills.io",
+            "agentskills/agentskills",
             "open_deep_research",
             "stanford-oval/storm",
             "2402.14207",
@@ -513,7 +580,6 @@ class Contracts(unittest.TestCase):
             "gpt-researcher",
             "deer-flow",
             "paper-search-mcp",
-            "Dabao-Team/lineage",
             "mattpocock/skills",
         ):
             self.assertIn(project, catalog)
@@ -633,6 +699,8 @@ class Contracts(unittest.TestCase):
             ({"arxiv": "ArXiv:2402.14207"}, "arxiv:2402.14207"),
             ({"url": "http://dx.doi.org/10.1234/x"}, "doi:10.1234/x"),
             ({"url": "http://arxiv.org/abs/cs/0112017"}, "arxiv:cs/0112017"),
+            ({"url": "https://arxiv.org/abs/2402.14207/"}, "arxiv:2402.14207"),
+            ({"arxiv": "https://arxiv.org/abs/cs/0112017/"}, "arxiv:cs/0112017"),
             ({"eprint": "cs/0112017v1"}, "arxiv:cs/0112017v1"),
         ):
             with (

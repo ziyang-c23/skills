@@ -13,7 +13,7 @@
 
 ### Research & Discovery
 
-- [research](skills/research/SKILL.md) — Compare primary sources, check citations and report evidence gaps.
+- [research](skills/research/SKILL.md) — Verify claims, compare technologies, review literature and audit citations.
 
 ## In Progress / 待整理技能池（40 套）
 
@@ -54,7 +54,7 @@ fi
 
 [来源清单 / Provenance](UPSTREAM.json) records revisions and local edits.
 39 skills come from [Matt Pocock](https://github.com/mattpocock/skills) under the [MIT license](LICENSE).
-[Research attribution](skills/research/NOTICE) covers Matt Pocock’s original brief and retrieval methods from Dabao-Team/lineage.
+[Research attribution](skills/research/NOTICE) records the original brief and retrieval code provenance.
 The three maintain-* skills come from [agent-maintenance](https://github.com/WncFht/agent-maintenance) and retain their own MIT notices.
 子目录许可优先。The local license in each skill takes precedence.
 

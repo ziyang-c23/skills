@@ -2,6 +2,7 @@
 
 - [Profile routing](#profile-routing)
 - [Rate limits and env](#rate-limits-and-env)
+- [Provider terms](#provider-terms)
 - [Optional clients](#optional-clients)
 - [Local pulse hook](#local-pulse-hook)
 
@@ -24,7 +25,8 @@ A source may answer successfully with zero rows. Inspect counts and coverage sep
 Use host search for official specifications, news, changelogs and historical discussion outside these feeds.
 For a known issuer use `get cik:320193`. For a repository use `get github:owner/repo`.
 For a card use `get hf:datasets:owner/name` or `get hf:owner/model`.
-Other lookups accept arXiv, DOI and OpenReview identifiers.
+Use `get arxiv:2402.14207v2`, `get doi:10.1234/example` or `get openreview:FORUM_ID` for scholarly identifiers.
+These examples illustrate syntax. Restrict lookup sources only to adapters supporting that identifier.
 
 Search requests use one page per provider. Set `--limit` from 1 to 100.
 With `--days N`, HN applies a server filter. Other providers filter the returned page locally.
@@ -52,6 +54,30 @@ The client retries 429 or 503 once after at most ten seconds.
 A second consecutive 429 opens a host circuit. Transport failures cool the source for 300 seconds.
 A challenge, access denial or parser failure leaves the result unknown.
 The deadline covers an attempt. DNS and blocking reads can take longer on some systems.
+
+## Provider terms
+
+Planning snapshot for 2026-12-22 (SRC-063 through SRC-080). Quotas describe provider policies, separate from local pacing.
+Honor current response headers and the stricter applicable limit. Shared capacity may be exhausted by other users.
+Check robots.txt under RFC 9309 for automated page access. Pause on unclear permissions or an unreachable policy.
+Space requests across all processes and respect Retry-After before further work. Use an alternative if the wait exceeds budget.
+
+| Provider | Anonymous scope and constraints | Fallback or control |
+| --- | --- | --- |
+| arXiv | One connection, at least three seconds apart, including across hosts | Credit arXiv per API terms. Use authorized bulk exports for large collections. |
+| OpenAlex | Shared IP allowance of USD 0.10 per day, free key allowance of USD 1 per day | Cursor access requires a key. Scout samples one page. Try Europe PMC. |
+| Semantic Scholar | Shared anonymous pool of 1,000 requests/s, typical introductory key 1/s | Use Crossref for metadata and check the publisher. |
+| Crossref | Public metadata, polite pool with approved contact, around 10/s subject to headers | Check DOI landing page if throttled. |
+| Europe PMC | Keyless REST at www.ebi.ac.uk/europepmc/webservices/rest/ | Prefer structured records. Seek publisher copies if HTML is blocked. |
+| DBLP | Since 2026-12-16 use https://api.dblp.org/v1/search/publ/api with `Accept: application/json`. HTML negotiation can return 406. | Legacy 202 challenges end that route. Try Crossref. |
+| OpenReview | Anonymous API v2 requests can encounter 403 ChallengeRequiredError | Seek public preprints or DBLP and flag unread reviews. |
+| GitHub | Core 60/hour anonymous or typically 5,000/hour authenticated. Repository search 10 or 30/min respectively | Respect secondary limits. Inspect public tags when search is limited. |
+| Hugging Face | API bucket per five minutes, 500 anonymous or 1,000 free authenticated | Check public release metadata. Keep gated artifacts out of scope. |
+| HN | Algolia search up to 10,000/hour per IP | Inspect the original discussion by item ID. |
+| Bluesky | Public CDN planning ceiling 3,000 per five minutes. Search may restrict anonymous access | Use accessible post links and disclose missing history. |
+| SEC EDGAR | Contact-bearing User-Agent required. Aggregate ceiling 10/s across clients | Use public issuer disclosures and flag missing filing verification. |
+| Federal Register | Keyless /api/v1/documents.json, 2,000-result paging ceiling | Narrow by date in separate budgeted rounds. Confirm effective dates on official pages. |
+| ModelScope and community clients | No uniform quota verified | Check current site terms before use or limit the search to open indexed pages. |
 
 ## Optional clients
 

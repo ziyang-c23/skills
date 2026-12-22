@@ -249,6 +249,8 @@ def api(url, params=None, body=None):
         if not email or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             raise Skip("contact required")
         headers["User-Agent"] = "ResearchScout/1.0 " + email
+    if host == "api.dblp.org":
+        headers["Accept"] = "application/json"
     if host == "api.github.com":
         headers.update(
             {
@@ -404,7 +406,7 @@ def record(
         return (
             a.get("name")
             or a.get("text")
-            or a.get("author", {}).get("display_name")
+            or (a.get("author") or {}).get("display_name")
             or " ".join(filter(None, [a.get("given"), a.get("family")]))
         )
 
@@ -420,7 +422,7 @@ def record(
         "url": clean_url(url),
         "published_at": str(date or "")[:10],
         "snippet": plain(snippet)[:800],
-        "authors": [name(a) for a in authors or []],
+        "authors": [value for a in authors or [] if (value := name(a))],
         "venue": venue or "",
         "ids": ids,
         "metrics": {
@@ -699,7 +701,8 @@ def academic(n, q, o):
             )
     elif n == "dblp":
         hits = api(
-            "https://dblp.org/search/publ/api", {"format": "json", "q": q, "h": k}
+            "https://api.dblp.org/v1/search/publ/api",
+            {"format": "json", "q": q, "h": k},
         )["result"]["hits"]
         for row in [] if str(hits.get("@total")) == "0" else hits["hit"]:
             r = row["info"]
@@ -1022,7 +1025,10 @@ def fuse(rows):
         }
         keys.add("url:" + r.url.rstrip("/"))
         if r.code_url.startswith("https://github.com/"):
-            keys.add("github:" + r.code_url.removeprefix("https://github.com/").lower())
+            keys.add(
+                "github:"
+                + r.code_url.rstrip("/").removeprefix("https://github.com/").lower()
+            )
         if len(title := fold(r.title)) >= 12:
             keys.add("title:" + title)
         matches = {alias[k] for k in keys if k in alias}
@@ -1453,18 +1459,18 @@ def compare(e, r):
 
 
 def verify(e, o, h):
-    title = e.get("title", "")
-    url = clean_url(e.get("url", ""))
+    title = str(e.get("title") or "")
+    url = clean_url(e.get("url") or "")
     doi = re.sub(
         r"^(?:doi:\s*)?(?:https?://(?:dx\.)?doi\.org/)?",
         "",
-        e.get("doi", "").strip(),
+        (e.get("doi") or "").strip(),
         flags=re.IGNORECASE,
     )
     aid = re.sub(
         r"^(?:arxiv:\s*|https?://arxiv\.org/abs/)",
         "",
-        (e.get("arxiv") or e.get("eprint", "")).strip(),
+        (e.get("arxiv") or e.get("eprint") or "").strip().rstrip("/"),
         flags=re.IGNORECASE,
     )
     if doi:
@@ -1479,7 +1485,7 @@ def verify(e, o, h):
         ref = ""
         for pattern, kind in [
             (r"https?://(?:dx\.)?doi\.org/(.+)", "doi"),
-            (r"https?://arxiv\.org/abs/(.+)", "arxiv"),
+            (rf"https?://arxiv\.org/abs/({ARXIV_ID})/?", "arxiv"),
             (r"https://github\.com/([\w-]+/[\w.-]+)/?", "github"),
             (r"https://openreview\.net/forum\?id=([\w-]+)", "openreview"),
         ]:
