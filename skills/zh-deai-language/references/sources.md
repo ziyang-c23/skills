@@ -67,7 +67,7 @@ SRC-040 未查到明确的仓库许可。SRC-044 的许可为 CC-BY-SA-4.0。两
 
 ## 冗长偏置、修饰膨胀与可读性实证
 
-- SRC-045 [A Long Way to Go: Investigating Length Correlations in RLHF (Singhal et al., 2023 / COLM 2024, arXiv:2310.03716)](https://arxiv.org/abs/2310.03716) — 实证揭示 RLHF 奖励模型将篇幅长度与冗余细化误判为高质量，构成大模型防御性过度细化与赘述的对齐诱因；arXiv 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
+- SRC-045 [A Long Way to Go: Investigating Length Correlations in RLHF (Singhal et al., 2023 / COLM 2024, arXiv:2310.03716)](https://arxiv.org/abs/2310.03716) — 实证揭示 RLHF 奖励模型存在显著篇幅长度相关偏置（偏向更长回复）；本技能据此推及大模型防御性过度细化与赘述风险；arXiv 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
 - SRC-046 [Verbosity Bias in Preference Labeling by Large Language Models (Saito et al., 2023, arXiv:2310.10076)](https://arxiv.org/abs/2310.10076) — 实证量化大模型偏好标注中的系统性冗长偏置；arXiv 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
 - SRC-047 [Length-Controlled AlpacaEval: A Simple Way to Debias Automatic Evaluators (Dubois et al., 2024, arXiv:2404.04475)](https://arxiv.org/abs/2404.04475) — 实证揭示自动评测与对齐中的篇幅膨胀效应并建立长度去偏基准；arXiv 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
 - SRC-048 [Monitoring AI-Modified Content at Scale: A Case Study on the Impact of ChatGPT on AI Conference Peer Reviews (Liang et al., ICML 2024, arXiv:2403.07183)](https://arxiv.org/abs/2403.07183) — 实证追踪大模型改写导致学术评审中高频评价修饰词与模板化表述膨胀；arXiv / ICML 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。

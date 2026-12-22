@@ -16,7 +16,7 @@ description: 润色中文文章、技术说明、论文和评审回复，去 AI 
 - 句式与篇章问题读同一改写卡 C1–C8、D1–D10（含开题与方案防御性过度细化），先查反例再定性。
 - 百科与翻译稿读[双语索引](./references/wikipedia-signs-en-zh.md) A0–A3。
 - 引用、回复和格式残留加读索引 A4–A8，溯源读[来源表](./references/sources.md)。
-- 工科引言、国内外综述、实验消融、架构文档、审稿回复、工科开题方案逐一对照[对应场景](./references/cases.md#工科引言)。
+- 工科引言、国内外综述、实验消融、架构文档、审稿回复、工科开题方案逐一对照[对应场景](./references/cases.md)。
 - 学术联用先读[学术入口](../zh-academic-style/SKILL.md)及其场景要求，末轮查[联合示例](../zh-academic-style/references/precision.md)。
 
 ## 定轨与红线

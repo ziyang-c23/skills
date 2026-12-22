@@ -500,7 +500,7 @@
         "references/standards-and-dimensions.md: Limit PolyForm project to bibliographic context and clarify verb usage",
         "Add minimal-terminology and proposal-granularity rules (GB/T 10112-2019, D5.4, D7.2), cross-link zh-deai-language catalog/lexicon/cases, sync D5.5 heading and append SRC-038–SRC-042"
       ],
-      "snapshot_sha256": "b98589337eba3a90a0fa5543fd3651a9d88e2e59afc6fcc5fc5fbe692c26b4ad",
+      "snapshot_sha256": "112e4d289f331251f78bfbfcc44d53c5ba6b64822a49566790215aef19f8edd3",
       "license": "MIT for original content. External references retain their own licenses. See LICENSE and NOTICE.",
       "files": {
         "LICENSE": "758a0c801ad56e33dfb0b92d84c157f50190926e2f29515995c5850fbe7aab00",
@@ -508,8 +508,8 @@
         "SKILL.md": "5374d5944d452ebf462feaa1cb614e7b15e668938ea1d94f3a570c12d19eff0d",
         "references/precision.md": "74cf37cf0bc75671cf4d7ccac60fabd668221555bd36e5399be210d313ef5a13",
         "references/rewrite-examples-and-dual-skill.md": "7870d3611568e030831ed7b483dab768960b51263a8cc9ac58f57887180a9fb9",
-        "references/sources.md": "9241a29a6b32e62a65ab7d73be0444e483e7038e991bfb020f367aac190e6e27",
-        "references/standards-and-dimensions.md": "e859a94e7d707016fea2da7fac680e09264988bfce021bb097654ad40310b0fa"
+        "references/sources.md": "f7fa7dee6d521148ed95a8edea7c6b97fddaa6e2940ee846f23ae66bd09fd799",
+        "references/standards-and-dimensions.md": "9032c84db2ded387a9bd78abd44f22ce2da6fc41c13b3ec9243646ca4a100413"
       },
       "status": "active",
       "category": "Writing & Documentation"
@@ -529,7 +529,7 @@
         "references/zh-deai-catalog.md: Replace inherited heuristics with original editorial questions and examples",
         "Add anti-jargon and anti-over-specification rules (B10–B11, D10, L121–L138), engineering proposal case and empirical sources SRC-045–SRC-051"
       ],
-      "snapshot_sha256": "9c3f98f728c074d22cf3f83e8c3b97a753cbf3d70428855755c43b65b48b5434",
+      "snapshot_sha256": "f9c02a1b44fd6ce0a9d695ebb89ea60f08233924b6c16449035d52fe8176dd4a",
       "license": "MIT for original content. External references retain their own licenses. See LICENSE and NOTICE.",
       "exceptions": {
         "references/wikipedia-signs-en-zh.md": "CC-BY-SA-4.0, adapted from English and Chinese Wikipedia contributors, oldid=1392665522 and oldid=96170373"
@@ -537,13 +537,13 @@
       "files": {
         "LICENSE": "1b3c4664fdf9fd2e7f7a70bec185bd828d727efc9edb1d8871354d20af7122a8",
         "NOTICE": "9b013eab5b4b5c4e867ec237f5c666fa541f1535e5b0dac6171e7eb50718ecf2",
-        "SKILL.md": "8497b1df02cec8552cfa7f2f19c90480f549b06e5436fd1759c768346dc72d31",
-        "references/cases.md": "3eb51faeb3d3ae83ae743163d8efc1a10b9bb9760a2b158cc36adde1d57cde0e",
+        "SKILL.md": "f8815f02d90ed0a073ed60ad83470bc1135ed8b54ee1419a89509315aea74b04",
+        "references/cases.md": "612957d348a3d126576ed432ba9d7a3449bbbe367c348af0d621962739972498",
         "references/lexicon.md": "f0725dc8eb3aca45fa91847e9c480c38e29479675d211c644b6d183ab2f6db1d",
         "references/rewrite-protocol-and-guardrails.md": "a5807ea1b039aaec1f6886453d00c0feb8d3bf299c5fa096c0908629576f90c4",
-        "references/sources.md": "700d90ff00ea339f55c837e04ff86accd1c89fa445f7215a65d3b991581ba9f2",
+        "references/sources.md": "2ba0afaf9f19f0d28f6696820bc672be559dc311d99d9f5e7433db5ba1ca5fc8",
         "references/wikipedia-signs-en-zh.md": "f762aff96da516ba73762e4e186a2fe736eb1c7159b3d44575ee891831d5d6a8",
-        "references/zh-deai-catalog.md": "012df22a23a07db8adb06374f62b790af0ac6207b38f6a997bb3b5e22ae6ce5b"
+        "references/zh-deai-catalog.md": "c96f18e997d2567f536a29ddd3e40aa3dc9ef6daf7885543631a8272d6ecf0ef"
       },
       "status": "active",
       "category": "Writing & Documentation"
