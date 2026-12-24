@@ -448,32 +448,6 @@
       "category": "Agent Meta & Collaboration"
     },
     {
-      "name": "writing-for-agents",
-      "upstream_path": "skills/productivity/writing-for-agents",
-      "path": "skills/writing-for-agents",
-      "modifications": [
-        "Expand writing guidance into an English creation, audit, pruning and self-audit workflow with short Chinese discovery triggers",
-        "Move SKILL-MECHANICS.md into references and add host, rewrite, safety and verification guides",
-        "Refresh the OpenAI interface summary",
-        "Add single-language guidance and a traceable catalog of primary sources"
-      ],
-      "repository": "https://github.com/mattpocock/skills",
-      "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e",
-      "license": "MIT (see repository LICENSE)",
-      "files": {
-        "SKILL.md": "e1fab90f848379cba81d3cb08c1754b0cb00865255b32deb6c0d623c44811206",
-        "agents/openai.yaml": "adcb32d3ee26680e0ba53de7041b0c1158ef527ded640500491cb3bfb06fdc92",
-        "references/determinism-precedence-and-safety.md": "16820d464c0c336d64824d553ff2d21083d17dd87de9ae2f4294435fedb2f07a",
-        "references/pathology-and-rewrites.md": "6f6d612bcd226cf36e826d2c225411582b9faed2b4052aa50abe801fbb863dd6",
-        "references/skill-mechanics-and-hosts.md": "c973e3e883cd3947ca6e94356e122fb1573fb57841c03a33aff4deda7f98e16b",
-        "references/sources.md": "4d706ed2fb768ca3d9fa607c034d17063c7457efe8b30e290a823dd599bcb632",
-        "references/verification-and-ablation.md": "554aa2a58133320bebf254be0b03a35b08034f8304603c49a80f989a47117237"
-      },
-      "snapshot_sha256": "96eb4008eb79d882d8c5328de858c021f7af5fb4fc4e2b011888664bcefa0e20",
-      "status": "active",
-      "category": "Agent Meta & Collaboration"
-    },
-    {
       "name": "maintain-prose",
       "upstream_path": ".agents/skills/maintain-prose",
       "path": "in-progress/maintain-prose",

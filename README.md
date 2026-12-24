@@ -4,7 +4,6 @@
 
 ### Agent Meta & Collaboration
 
-- [writing-for-agents](skills/writing-for-agents/SKILL.md) — Write, audit and trim instructions for agents.
 - [agent-instructions](skills/agent-instructions/SKILL.md) — 编写与审计分层代理指令，排查规则冲突和技能误触发。
 
 ### Writing & Documentation
@@ -45,7 +44,7 @@
 Keep the checkout intact for links between skills. From the repository root, set PROJECT to a project that supports skill symlinks and choose an active skill.
 
 ```sh
-name=writing-for-agents
+name=agent-instructions
 mkdir -p "${PROJECT:?}/.agents/skills"
 dest="$PROJECT/.agents/skills/$name"
 if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
@@ -56,7 +55,7 @@ fi
 ## Attribution and licensing
 
 [来源清单 / Provenance](UPSTREAM.json) records revisions and local edits.
-39 skills come from [Matt Pocock](https://github.com/mattpocock/skills) under the [MIT license](LICENSE).
+38 skills come from [Matt Pocock](https://github.com/mattpocock/skills) under the [MIT license](LICENSE).
 [Research attribution](skills/research/NOTICE) records the original brief and retrieval code provenance.
 The three maintain-* skills come from [agent-maintenance](https://github.com/WncFht/agent-maintenance) and retain their own MIT notices.
 子目录许可优先。The local license in each skill takes precedence.
