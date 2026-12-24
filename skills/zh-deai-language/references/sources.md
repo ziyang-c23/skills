@@ -52,25 +52,26 @@
 - SRC-036 [Assessing GPTZero's Accuracy in Identifying AI vs. Human-Written Essays (Dik et al., arXiv:2506.23517)](https://arxiv.org/abs/2506.23517)
 - SRC-037 [Sycophancy in GPT-4o: what happened and what we're doing about it (OpenAI, 2025)](https://openai.com/index/sycophancy-in-gpt-4o/)
 
+> 注：编号 `SRC-038` 至 `SRC-070`（国家标准、行业标准、官方术语库与高校论文模板）归口维护于联用技能[学术资料来源](../../zh-academic-style/references/sources.md)，本表不重复编号。
+
+## v2.0 增补实证研究与参考项目（2025–2026）
+
+以下条目用于支撑 v2.0 新增的 Slop 多维分类、回溯自审（Pass-2 Audit）、篇幅与节奏四轴风格指标及迭代审校机制（均已核验原始链接与许可，仅提炼原创方法与工程原则）：
+
+- SRC-088 [Measuring AI "Slop" in Text (Shaib et al., arXiv:2509.19163)](https://arxiv.org/abs/2509.19163)
+- SRC-089 [Antislop: A Comprehensive Framework for Identifying and Eliminating Repetitive Patterns in Language Models (Paech et al., arXiv:2510.15061)](https://arxiv.org/abs/2510.15061)
+- SRC-090 [SlopBench: How Well Can We Rank Language Models by Slop? A Multi-Domain Benchmark of Repetitive AI Writing (Roongta et al., arXiv:2609.33905)](https://arxiv.org/abs/2609.33905)
+- SRC-091 [hey-dmitri/DeAI_Skill (CC0-1.0)](https://github.com/hey-dmitri/DeAI_Skill)
+
 ## 参考项目许可记录
 
-未核得开放许可的作品，其文本、分类和例句均不收录，也不提供转载。
-SRC-040 未查到明确的仓库许可。SRC-044 的许可为 CC-BY-SA-4.0。两者均只列书目信息，不采用正文、框架或例句。
+SRC-071 至 SRC-080 涉及的作品未核得开放许可，已排除其文本、分类和例句，不提供转载。
+SRC-083 未查到明确的仓库许可。SRC-087 的许可为 CC-BY-SA-4.0。两者均只列书目信息，不采用正文、框架或例句。
 
-- SRC-038 [hardikpandya/stop-slop (MIT)](https://github.com/hardikpandya/stop-slop)
-- SRC-039 [worldwonderer/oh-story-claudecode (MIT)](https://github.com/worldwonderer/oh-story-claudecode)
-- SRC-040 [hylarucoder/ai-flavor-remover (未见明确许可)](https://github.com/hylarucoder/ai-flavor-remover)
-- SRC-041 [KKKKhazix/khazix-skills (MIT)](https://github.com/KKKKhazix/khazix-skills/tree/main/khazix-writer)
-- SRC-042 [jiji262/humanizer-chinese (MIT)](https://github.com/jiji262/humanizer-chinese)
-- SRC-043 [taxueseek/plainspoken-writing (MIT)](https://github.com/taxueseek/plainspoken-writing)
-- SRC-044 [allenloves/de-ai-tone (CC-BY-SA-4.0)](https://github.com/allenloves/de-ai-tone)
-
-## 冗长偏置、修饰膨胀与可读性实证
-
-- SRC-045 [A Long Way to Go: Investigating Length Correlations in RLHF (Singhal et al., 2023 / COLM 2024, arXiv:2310.03716)](https://arxiv.org/abs/2310.03716) — 实证揭示 RLHF 奖励模型存在显著篇幅长度相关偏置（偏向更长回复）；本技能据此推及大模型防御性过度细化与赘述风险；arXiv 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
-- SRC-046 [Verbosity Bias in Preference Labeling by Large Language Models (Saito et al., 2023, arXiv:2310.10076)](https://arxiv.org/abs/2310.10076) — 实证量化大模型偏好标注中的系统性冗长偏置；arXiv 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
-- SRC-047 [Length-Controlled AlpacaEval: A Simple Way to Debias Automatic Evaluators (Dubois et al., 2024, arXiv:2404.04475)](https://arxiv.org/abs/2404.04475) — 实证揭示自动评测与对齐中的篇幅膨胀效应并建立长度去偏基准；arXiv 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
-- SRC-048 [Monitoring AI-Modified Content at Scale: A Case Study on the Impact of ChatGPT on AI Conference Peer Reviews (Liang et al., ICML 2024, arXiv:2403.07183)](https://arxiv.org/abs/2403.07183) — 实证追踪大模型改写导致学术评审中高频评价修饰词与模板化表述膨胀；arXiv / ICML 论文（原文权利归作者所有，仅作实证参考），快照 2026-12-23。
-- SRC-049 [AI-generated vs human-authored texts: A multidimensional comparison (Berber Sardinha, Applied Corpus Linguistics 2024)](https://doi.org/10.1016/j.acorp.2023.100083) — 基于多维语料库分析对比学术论文等语域，实证发现 AI 文本呈现偏高的信息与名词密度及语域趋同；Elsevier 期刊论文（原文版权保留，仅作实证参考），快照 2026-12-23。
-- SRC-050 [The readability of scientific texts is decreasing over time (Plavén-Sigray et al., eLife 2017 / PMC5584989)](https://pmc.ncbi.nlm.nih.gov/articles/PMC5584989/) — 分析 1881—2015 年逾 70 万篇科学摘要，证实广义学术行话与复杂名词化趋势持续拉低科技文献可读性；CC BY 4.0（eLife / PMC 开放获取），快照 2026-12-23。
-- SRC-051 [Specialized terminology reduces the number of citations of scientific papers (Martínez & Mammola, Proceedings of the Royal Society B 2021 / PMC8059506)](https://pmc.ncbi.nlm.nih.gov/articles/PMC8059506/) — 分析 2.1 万余篇跨学科论文，证实题名与摘要中过度堆砌生僻术语与引用量呈显著负相关；PMC 公开全文（DOI:10.1098/rspb.2020.2581，原文权利归出版方/作者所有，仅作实证参考），快照 2026-12-23。
+- SRC-081 [hardikpandya/stop-slop (MIT)](https://github.com/hardikpandya/stop-slop)
+- SRC-082 [worldwonderer/oh-story-claudecode (MIT)](https://github.com/worldwonderer/oh-story-claudecode)
+- SRC-083 [hylarucoder/ai-flavor-remover (未见明确许可)](https://github.com/hylarucoder/ai-flavor-remover)
+- SRC-084 [KKKKhazix/khazix-skills (MIT)](https://github.com/KKKKhazix/khazix-skills/tree/main/khazix-writer)
+- SRC-085 [jiji262/humanizer-chinese (MIT)](https://github.com/jiji262/humanizer-chinese)
+- SRC-086 [taxueseek/plainspoken-writing (MIT)](https://github.com/taxueseek/plainspoken-writing)
+- SRC-087 [allenloves/de-ai-tone (CC-BY-SA-4.0)](https://github.com/allenloves/de-ai-tone)
