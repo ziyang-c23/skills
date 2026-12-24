@@ -527,9 +527,10 @@
         "references/sources.md: Distinguish bibliography from licensed content and document terms",
         "references/wikipedia-signs-en-zh.md: Add contributors, permanent revisions, adaptation statement and CC BY-SA 4.0 terms",
         "references/zh-deai-catalog.md: Replace inherited heuristics with original editorial questions and examples",
-        "Add anti-jargon and anti-over-specification rules (B10–B11, D10, L121–L138), engineering proposal case and empirical sources SRC-045–SRC-051"
+        "Add anti-jargon and anti-over-specification rules (B10–B11, D10, L121–L138), engineering proposal case and empirical sources SRC-045–SRC-051",
+        "Replace skills/zh-deai-language verbatim with Violet v2 (adds rules/zh_deai_rules.json, scripts/common.py, scripts/scan.py, scripts/verify_diff.py, tests/run_tests.py, 4-mode routing, G1-G6 guardrails, T1-T5 rhetoric tests, C9-C12, D10-D13, L121-L160, 3 new cases and SRC-088-SRC-091; supersedes prior 4abb470/72d84e8/9aceb4a additions)"
       ],
-      "snapshot_sha256": "f9c02a1b44fd6ce0a9d695ebb89ea60f08233924b6c16449035d52fe8176dd4a",
+      "snapshot_sha256": "c8de23376e9327a9d7746e7eaeacdce2175f3934cb2224bcda567505fd81c171",
       "license": "MIT for original content. External references retain their own licenses. See LICENSE and NOTICE.",
       "exceptions": {
         "references/wikipedia-signs-en-zh.md": "CC-BY-SA-4.0, adapted from English and Chinese Wikipedia contributors, oldid=1392665522 and oldid=96170373"
@@ -537,13 +538,18 @@
       "files": {
         "LICENSE": "1b3c4664fdf9fd2e7f7a70bec185bd828d727efc9edb1d8871354d20af7122a8",
         "NOTICE": "9b013eab5b4b5c4e867ec237f5c666fa541f1535e5b0dac6171e7eb50718ecf2",
-        "SKILL.md": "f8815f02d90ed0a073ed60ad83470bc1135ed8b54ee1419a89509315aea74b04",
-        "references/cases.md": "612957d348a3d126576ed432ba9d7a3449bbbe367c348af0d621962739972498",
-        "references/lexicon.md": "f0725dc8eb3aca45fa91847e9c480c38e29479675d211c644b6d183ab2f6db1d",
-        "references/rewrite-protocol-and-guardrails.md": "a5807ea1b039aaec1f6886453d00c0feb8d3bf299c5fa096c0908629576f90c4",
-        "references/sources.md": "2ba0afaf9f19f0d28f6696820bc672be559dc311d99d9f5e7433db5ba1ca5fc8",
-        "references/wikipedia-signs-en-zh.md": "f762aff96da516ba73762e4e186a2fe736eb1c7159b3d44575ee891831d5d6a8",
-        "references/zh-deai-catalog.md": "c96f18e997d2567f536a29ddd3e40aa3dc9ef6daf7885543631a8272d6ecf0ef"
+        "SKILL.md": "d743d9da560f8236402fdcb4739c50543f40bacd58013f8749f499064be694a5",
+        "references/cases.md": "246da71fd902de50b02ce87bc7793a599eaa89a492854bd45fb2cad13c8adb3a",
+        "references/lexicon.md": "cfc2c33b54b2508a00138b5bdaa881d6096da5e840f1fb37729dcaa8ff1afa38",
+        "references/rewrite-protocol-and-guardrails.md": "737b57e92005f06f1ba02032464f7bbfaea3a4dc4b6afdd560918d677a93dd9e",
+        "references/sources.md": "d995bae457a3251dcf5521174fa3e2c335584ef73630fd460bb23265012619f8",
+        "references/wikipedia-signs-en-zh.md": "d8432572cf389787edd546c914476f52af89f160c83304405f067f726f9f458e",
+        "references/zh-deai-catalog.md": "a526452915cb5e70b5695082c6c35668d5e5780f3f64b11ff296cddf8d887ec4",
+        "rules/zh_deai_rules.json": "2b12843406d817a29a89f48bca1d27a03a998d19cf461b24533ba7323b8d5443",
+        "scripts/common.py": "47d7f6bba621a74c6ad115bd8a5ae860451b05a06257c6ea578db045ebddc5d2",
+        "scripts/scan.py": "4fa6ce445128c9622837e29e495677132139a95b0f4f220c80feb9240830273d",
+        "scripts/verify_diff.py": "ce6427b339e81ef3cbf66c1e89314f27fc2b3e6c04f9b1b409d19f45190359ee",
+        "tests/run_tests.py": "04676c94c84e6d8222e2b14bd905dbf55cf3307ee7fb5c39b16b82506cfcf505"
       },
       "status": "active",
       "category": "Writing & Documentation"
