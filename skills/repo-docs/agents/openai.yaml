@@ -1,0 +1,4 @@
+interface:
+  display_name: "仓库文档与注释"
+  short_description: "核实当前版本的用法与契约，编写页面、审阅注释或按变更同步文档"
+  default_prompt: "请用 $repo-docs 对照实现核查 README 的快速开始，修正失效示例并指出未验证的步骤。"

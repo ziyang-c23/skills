@@ -1,0 +1,6 @@
+interface:
+  display_name: "代理指令工程"
+  short_description: "新建、审计和精简 AGENTS.md、CLAUDE.md 与 SKILL.md，排查作用域冲突与触发问题"
+  default_prompt: "请用 $agent-instructions 审计当前仓库的 AGENTS.md 或技能包，列出冲突、独立性风险与最小修订建议。"
+policy:
+  allow_implicit_invocation: true

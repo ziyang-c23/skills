@@ -547,6 +547,124 @@
       },
       "status": "active",
       "category": "Writing & Documentation"
+    },
+    {
+      "name": "agent-instructions",
+      "path": "skills/agent-instructions",
+      "status": "active",
+      "category": "Agent Meta & Collaboration",
+      "license": "MIT",
+      "origin": "Original Chinese guide, static checker and tests by ziyang-c23, adapting the local writing-for-agents methodology at 9aceb4a.",
+      "derived_from": [
+        {
+          "repository": "https://github.com/mattpocock/skills",
+          "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e",
+          "license": "MIT",
+          "paths": [
+            "skills/productivity/writing-for-agents"
+          ]
+        }
+      ],
+      "files": {
+        "LICENSE": "a1f8263fea573598473275e7371bfc6fc86f38d3ad5d72440b8bfa3356d3e779",
+        "NOTICE": "8b8a80fd0af744bcd45781ee45d9d2da5fbf44abb762f1df5d5f82c2c227f3d6",
+        "SKILL.md": "81f5a2ca4db40885c070d4702a8fe198643f7fed9bff82c688dabd732ab8f9ac",
+        "agents/openai.yaml": "013c8bc8e17ea028af15d96d016bf8d6f8fc3b11c719ac6349cb7512b183a70b",
+        "references/controls-and-pathologies.md": "4b57e754e57152a1c507f92b1905f28ac41a92ba4dcda0512bc9719843ea42de",
+        "references/project-scope-and-hosts.md": "3a3799be780844991f8f8f8a34e1ec68595adc532ce5ef0057b687b9baecee78",
+        "references/skill-packaging-and-routing.md": "c9b2cf5331a6757686926847836b7557e2173d75ea9ecaa1340d21ffbd4d122e",
+        "references/verification-and-ablation.md": "d20cf624424d81789b05fac945c79ab49bc25a15fed769c3814fcc6a8b4648ee",
+        "scripts/check_instructions.py": "42c1d7b3fd0836dbea7642f06a641d739255f044cb080e1795b1db3d1e36cc51",
+        "tests/cases.md": "0cd5957f31232ac151e25a3f84ee4bbabd435a3f9cb5e9299e8c9aeeb7c9c8a6",
+        "tests/test_check_instructions.py": "135405cc73f4ac52d11a25b9963426cb47d1d3ece8210e4e89134a68a8330930"
+      },
+      "snapshot_sha256": "2f989e2be34f4298103034449a5fb240b65035e56aec0391ec61797f67bae8f0"
+    },
+    {
+      "name": "repo-docs",
+      "path": "skills/repo-docs",
+      "status": "active",
+      "category": "Writing & Documentation",
+      "license": "MIT",
+      "origin": "Repository documentation and prose guidance adapted by repo-docs contributors with original examples, templates, checker and tests.",
+      "derived_from": [
+        {
+          "repository": "https://github.com/WncFht/agent-maintenance",
+          "commit": "527af880f6feb0e352cae42b2c7601dc443b2b70",
+          "license": "MIT",
+          "paths": [
+            ".agents/skills/maintain-docs",
+            ".agents/skills/maintain-prose"
+          ]
+        }
+      ],
+      "files": {
+        "LICENSE": "ebb4f09972aee8608be255debaf78451a68e95c290f55c240dec2ecfa16ea6be",
+        "NOTICE": "0db0c4864f6af56254b58c648b8d780c24e971ef21a3ac22365a3c261072bb66",
+        "SKILL.md": "d488ce4d93d76661f67e6c8d6f04c54ecbd85806d0a3a9152c285d62a1cededb",
+        "agents/openai.yaml": "60f96ed28f97c19adfa2707ea2587809674925d9b3effbb4602659c1cf2bdb22",
+        "assets/module-readme.md": "d8baed0eb3f02648ae4ac53ada066ea05323959ea99b56f8e9c74fbe28898042",
+        "assets/postmortem.md": "cfad2f476b93ea99962785a59fc41cbd67592928e5a978cad24aa4b386d7c607",
+        "assets/tutorial.md": "d918d06a325bea9c915ee87004e39737247bf656737a834c7671a5a90f599643",
+        "assets/upgrade-guide.md": "0b01de2669bc647295a32070b732b1a14f7b550d34785ee85db0d655dd7c6129",
+        "references/comments-and-residue.md": "74a572f0f2a93eef5da45334ad752ed169add231b597649c7401a32dc75035a6",
+        "references/experiments.md": "9facb6ec52e7a92fd3f8d40399ffa13319c9daff2e2e0abf9b9450d05d09443f",
+        "references/pages-and-ia.md": "388ecd39ed2b6dbe5fefb34dd1def6f464f8b7edb7a5b97ffd2964d4d3086df0",
+        "references/upgrades-and-postmortems.md": "b9b165cfd48a97053a2d554ce9f3906ea1dff10e30dc830afe37076ba7a3a9b1",
+        "references/verification-and-sync.md": "1b5918bd9ec0bdcd90203a998ab0ba8628be5ac0ac249f9b0994aac862ba20fc",
+        "scripts/doc_guard.py": "43a4a2daeb8be80d58afe08ae5755919a8b53cdba87f768fa1594923bcd31e54",
+        "tests/routing.md": "1a2450edda920a6a7cd956f481fc3255ec3e282bebdd08aaf3a3161ddbb40364",
+        "tests/test_doc_guard.py": "adaf9fe210bab2ae3addc1ef4243ba93a0c12f8e19c6390a9922865093306624",
+        "tests/test_package.py": "9580d42900e964d8f36acd98646a16c38c980b9b5f14df083bb57b6408e6fbd3"
+      },
+      "snapshot_sha256": "8fa89904956ada94b4ab4244eba60523f2f9b24b07f091aa7596001eefec45e8"
+    },
+    {
+      "name": "decision-memory",
+      "path": "skills/decision-memory",
+      "status": "active",
+      "category": "Writing & Documentation",
+      "license": "MIT",
+      "origin": "Standalone decision guide, references, templates, notes_guard.py v2 and tests by ziyang-c23.",
+      "derived_from": [
+        {
+          "repository": "https://github.com/WncFht/agent-maintenance",
+          "commit": "527af880f6feb0e352cae42b2c7601dc443b2b70",
+          "license": "MIT",
+          "paths": [
+            ".agents/skills/maintain-decision-notes",
+            "decision-notes.md",
+            "archived/AGENTS.md",
+            "scripts/notes_guard.py"
+          ]
+        },
+        {
+          "repository": "https://github.com/mattpocock/skills",
+          "commit": "d65391149dbb5fe76478e76fa8d5122b2aa5a70e",
+          "license": "MIT",
+          "paths": [
+            "skills/engineering/domain-modeling"
+          ]
+        }
+      ],
+      "files": {
+        "LICENSE": "9ebdaa33d6b6bfb25899b24ad5e9efcd821a5b73b48c6f7c2431f7b7695a317c",
+        "NOTICE": "1be6f5200e424ac40267478cd6b7dde493aa89f80bb8c2d8de32d86a838bb149",
+        "SKILL.md": "23cc2571f4ca273fdfc2fb02affe18d8747fa326f1427b085dfe7c31e870b497",
+        "agents/openai.yaml": "d1501b8345d6d0c5898cf28de7a2ca7c1897c1e12fed718ffb99f6ab99ebe47f",
+        "assets/adr-minimal.md": "5aa92b6541063aeeaa9f3de46ccd533b7a512d6c48e8130dda075877ddef741e",
+        "assets/archived-agents.md": "6bb8911fbb450e0bab031204bd97401416e8b06028b66156e3d3d49edf1c0c89",
+        "assets/glossary-minimal.md": "8cf1c9914a0e9095e0913491d28984775335682aa714417c70b06491b8a0f7af",
+        "assets/note-implemented.md": "cd78b7487bae0bc030b818de79937cd966deebb11aee6e163a25d4342a3a64cc",
+        "assets/note-proposed.md": "cbddfad3d65ddf597de52e37de33ad9e30878b707323a2602a13f43033522b80",
+        "references/admission-and-tiers.md": "c6832c94eefa1e9cb644a6d6aa04eaf43dd843c55a42f4ad282cede0499fd48a",
+        "references/glossary-and-notation.md": "cfae913c158cdacaed021589629404e9a4920e53920f33a0c89af44fa2fe1fc5",
+        "references/lifecycle-and-archiving.md": "66f42304bb2b82ce6790bd8598930d83c3b232719be3fe8275d37442fbaa82fe",
+        "references/sources.md": "c9713107d2097006f42b2fad1abb3d03083ae190d8016dcd46c0025e2b9e6238",
+        "scripts/notes_guard.py": "90ae26b256b7f9a84c18c01214440d537ec5047b198b0c26352844806e75041a",
+        "tests/test_notes_guard.py": "bedbd3150b63cf56dad5f5fbfca573db5cc7ddde3f852adc9a029e165ce02f65"
+      },
+      "snapshot_sha256": "0d076f24c1a85b7966bedff8c1d14762cc9149da3a81bc5e9e7adb2fc6c9be36"
     }
   ],
   "digest_algorithm": "snapshot_sha256 = SHA256(ASCII(concat(lowercase hex SHA256 of raw file bytes, sorted by relative POSIX path in UTF-8 byte order, no separators))). Includes LICENSE, NOTICE and hidden files."

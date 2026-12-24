@@ -1,0 +1,10 @@
+repo-docs
+本技能参考并改编 WncFht/agent-maintenance 的 maintain-docs 与 maintain-prose
+（https://github.com/WncFht/agent-maintenance），包括页面生命周期、篇幅、
+实验与升级记录、注释语义及会话残留判据。
+上游版本为 527af880f6feb0e352cae42b2c7601dc443b2b70。两份上游许可相同，全文见 LICENSE。
+Copyright (c) 2026 DeepSeek
+
+本包的三模式路由、中文示例与骨架、离线检查器及测试由本项目贡献者重新编写。
+Copyright (c) 2026 repo-docs contributors
+以上新增内容同样按随附 MIT License 发布。

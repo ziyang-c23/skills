@@ -1,0 +1,6 @@
+interface:
+  display_name: "Decision Memory"
+  short_description: "Record durable decisions, trade-offs, and domain terms"
+  default_prompt: "Use $decision-memory to audit existing decision records (read-only) or record, update, and supersede trade-offs with notes_guard verification."
+policy:
+  allow_implicit_invocation: true
