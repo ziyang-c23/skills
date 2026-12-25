@@ -4,9 +4,9 @@
 Zero third-party dependencies (Python 3.11+ stdlib only).
 
 Exit codes (precedence: 4 > 3 > 2 > 1 > 0):
-  0  All checks passed (and manifest atomically updated when --seal is set).
-  1  Format/structure/date/encoding/duplicate-ID validation error, missing notes-dir
-     (when no baseline seals exist), or unsealed archive files.
+  0  All checks passed (and manifest atomically updated when --seal adds new entries).
+  1  Format/structure/date/encoding/empty-body/status-conflict/duplicate-ID validation error,
+     missing notes-dir (when no baseline seals exist), unsealed archive files, or seal-scope mismatch.
   2  CLI argument error (incl. --base option injection or abbreviated flags),
      policy JSON/schema error, or manifest JSON/schema error.
   3  Git unavailable, invalid --repo, unresolvable --base commit, or Git baseline error.
@@ -36,6 +36,7 @@ from typing import Any, NoReturn
 SCHEMA_VERSION = 2
 MANIFEST_VERSION = 1
 POLICY_VERSION = 1
+MAX_TEXT_FILE_BYTES = 16 * 1024 * 1024  # 16 MiB cap for markdown/JSON metadata reads
 
 MANIFEST_NAME = "archive-seals.json"
 POLICY_NAME = "notes-policy.json"
@@ -100,11 +101,10 @@ DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 COMMIT_HASH_RE = re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
 REJECTED_STATUS_RE = re.compile(r"^Status: rejected — \S.*$")
 H1_RE = re.compile(r"^#\s+\S")
-ADR_STATUS_LINE_RE = re.compile(r"^Status:\s*(\S.*)$", re.IGNORECASE)
-ADR_ARCHIVED_LINE_RE = re.compile(
-    r"^Archived:\s*(\d{4}-\d{2}-\d{2})\s*$", re.IGNORECASE
-)
+ADR_STATUS_ANY_RE = re.compile(r"^Status:\s*(.*)$", re.IGNORECASE)
+ADR_ARCHIVED_ANY_RE = re.compile(r"^Archived:\s*(.*)$", re.IGNORECASE)
 ADR_STATUS_HEADING_RE = re.compile(r"^##\s+Status\s*$", re.IGNORECASE)
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 FRONTMATTER_KV_RE = re.compile(r"^([A-Za-z0-9_-]+)\s*:\s*(.*)$")
 
 
@@ -142,12 +142,16 @@ class Policy:
 @dataclass
 class GuardReport:
     exit_code: int = EXIT_OK
-    mode: str = "lifecycle"
+    mode: str = "unresolved"
     root: str = ""
     repo: str | None = None
-    notes_dir: str = DEFAULT_NOTES_DIR
+    notes_dir: str | None = None
     base: str | None = None
     base_commit: str | None = None
+    base_status: str = "not_requested"  # "not_requested" | "resolved" | "failed"
+    baseline_manifest_path: str | None = None
+    baseline_manifest_found: bool | None = None
+    baseline_entries_count: int | None = None
     policy_source: str = "default"
     classes: list[str] = field(default_factory=list)
     seal_requested: bool = False
@@ -193,6 +197,10 @@ class GuardReport:
             "notes_dir": self.notes_dir,
             "base": self.base,
             "base_commit": self.base_commit,
+            "base_status": self.base_status,
+            "baseline_manifest_path": self.baseline_manifest_path,
+            "baseline_manifest_found": self.baseline_manifest_found,
+            "baseline_entries_count": self.baseline_entries_count,
             "policy_source": self.policy_source,
             "classes": list(self.classes),
             "seal_requested": self.seal_requested,
@@ -265,6 +273,53 @@ def valid_date(value: str) -> bool:
         return dt.date.fromisoformat(value).isoformat() == value
     except ValueError:
         return False
+
+
+def _json_loads_no_duplicate_keys(raw: str) -> Any:
+    """Parse JSON while rejecting duplicate keys in any object."""
+
+    def _reject_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        obj: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"JSON 包含重复键：{key!r}")
+            obj[key] = value
+        return obj
+
+    return json.loads(raw, object_pairs_hook=_reject_duplicates)
+
+
+def _read_bounded_utf8(path: Path, max_bytes: int = MAX_TEXT_FILE_BYTES) -> str:
+    """Read UTF-8 text file up to max_bytes to prevent unbounded memory reads."""
+    with path.open("rb") as fh:
+        raw_bytes = fh.read(max_bytes + 1)
+    if len(raw_bytes) > max_bytes:
+        raise ValueError(f"文本文件超过安全读取上限（{max_bytes} 字节）")
+    return raw_bytes.decode("utf-8")
+
+
+def parse_relative_posix_file(raw: str, flag_name: str) -> str:
+    """Validate a relative POSIX file path argument (e.g. for --expect-unsealed)."""
+    if not raw or raw.strip() != raw or raw.endswith("/") or has_forbidden_path_chars(raw):
+        raise GuardError(
+            EXIT_USAGE_OR_DATA,
+            "INVALID_RELPATH",
+            f"{flag_name} 必须为合法相对 POSIX 文件路径：{raw!r}",
+        )
+    if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+        raise GuardError(
+            EXIT_USAGE_OR_DATA,
+            "INVALID_RELPATH",
+            f"{flag_name} 禁止使用绝对路径：{raw!r}",
+        )
+    path = PurePosixPath(raw)
+    if ".." in path.parts or "." in path.parts or str(path) != raw or len(path.parts) < 2:
+        raise GuardError(
+            EXIT_USAGE_OR_DATA,
+            "INVALID_RELPATH",
+            f"{flag_name} 必须为规范的归档相对文件路径：{raw!r}",
+        )
+    return raw
 
 
 def parse_relative_posix_dir(
@@ -560,8 +615,8 @@ def load_policy_file(path: Path) -> dict[str, Any]:
             path=str(path),
         )
     try:
-        raw = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError) as exc:
+        raw = _read_bounded_utf8(path)
+    except (OSError, UnicodeError, ValueError) as exc:
         raise GuardError(
             EXIT_USAGE_OR_DATA,
             "POLICY_READ_ERROR",
@@ -569,8 +624,8 @@ def load_policy_file(path: Path) -> dict[str, Any]:
             path=str(path),
         ) from exc
     try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as exc:
+        data = _json_loads_no_duplicate_keys(raw)
+    except (json.JSONDecodeError, ValueError) as exc:
         raise GuardError(
             EXIT_USAGE_OR_DATA,
             "POLICY_INVALID_JSON",
@@ -727,8 +782,8 @@ def load_manifest(
 ) -> dict[str, str]:
     """Parse and strictly validate archive-seals.json."""
     try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
+        data = _json_loads_no_duplicate_keys(text)
+    except (json.JSONDecodeError, ValueError) as exc:
         raise GuardError(
             EXIT_USAGE_OR_DATA,
             "MANIFEST_INVALID_JSON",
@@ -1014,9 +1069,9 @@ def check_uncovered_baseline_dirs(
 
 
 def read_utf8_lines(path: Path, rel_label: str, report: GuardReport) -> list[str] | None:
-    """Read UTF-8 note text and reject decoding errors or UTF-8 BOM."""
+    """Read UTF-8 note text and reject decoding errors, oversized files, or UTF-8 BOM."""
     try:
-        raw_text = path.read_text(encoding="utf-8")
+        raw_text = _read_bounded_utf8(path)
     except UnicodeError as exc:
         report.add_issue(
             EXIT_VALIDATION,
@@ -1025,7 +1080,7 @@ def read_utf8_lines(path: Path, rel_label: str, report: GuardReport) -> list[str
             path=rel_label,
         )
         return None
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         report.add_issue(
             EXIT_VALIDATION,
             "NOTE_READ_ERROR",
@@ -1104,7 +1159,13 @@ def check_lifecycle_note(
                 "归档记录第 4 行必须为有效的 'Archived: YYYY-MM-DD'",
                 path=rel_label,
             )
-        # Frozen historical body is not retroactively forced into current body sections.
+        if not _has_substantive_body(_classify_markdown_lines(lines, start_idx=4)):
+            report.add_issue(
+                EXIT_VALIDATION,
+                "NOTE_EMPTY_BODY",
+                "归档记录正文不能为空",
+                path=rel_label,
+            )
         return
 
     if lines[3] != "":
@@ -1114,7 +1175,7 @@ def check_lifecycle_note(
             "状态行之后（第 4 行）应为空行",
             path=rel_label,
         )
-    if not any(line.strip() for line in lines[4:]):
+    if not _has_substantive_body(_classify_markdown_lines(lines, start_idx=4)):
         report.add_issue(
             EXIT_VALIDATION,
             "NOTE_EMPTY_BODY",
@@ -1123,26 +1184,121 @@ def check_lifecycle_note(
         )
 
 
-def parse_simple_frontmatter(
+def _parse_simple_frontmatter_strict(
     lines: list[str],
-) -> tuple[dict[str, str], list[str]] | None:
-    """Parse flat YAML frontmatter (--- ... ---) if present; return None if unclosed."""
+) -> tuple[dict[str, str], list[str], list[str]] | None:
+    """Parse flat YAML frontmatter (--- ... ---) and track duplicate keys; None if unclosed."""
     if not lines or lines[0].strip() != "---":
-        return {}, lines
+        return {}, lines, []
     meta: dict[str, str] = {}
+    dup_keys: list[str] = []
     for idx in range(1, len(lines)):
         if lines[idx].strip() == "---":
-            return meta, lines[idx + 1 :]
+            return meta, lines[idx + 1 :], dup_keys
         ln = lines[idx].strip()
         if not ln or ln.startswith("#"):
             continue
         m = FRONTMATTER_KV_RE.fullmatch(ln)
         if m:
+            key = m.group(1).lower()
             val = m.group(2).strip()
             if len(val) >= 2 and val[0] == val[-1] and val[0] in {"'", '"'}:
                 val = val[1:-1].strip()
-            meta[m.group(1).lower()] = val
+            if key in meta and key not in dup_keys:
+                dup_keys.append(key)
+            meta[key] = val
     return None
+
+
+def parse_simple_frontmatter(
+    lines: list[str],
+) -> tuple[dict[str, str], list[str]] | None:
+    """Parse flat YAML frontmatter (--- ... ---) if present; return None if unclosed."""
+    parsed = _parse_simple_frontmatter_strict(lines)
+    if parsed is None:
+        return None
+    meta, body_lines, _ = parsed
+    return meta, body_lines
+
+
+def _strip_html_comments_line(line: str, in_comment: bool) -> tuple[str, bool]:
+    """Strip HTML comment spans from one line while tracking multi-line comment state."""
+    out: list[str] = []
+    pos = 0
+    n = len(line)
+    while pos < n:
+        if in_comment:
+            end_idx = line.find("-->", pos)
+            if end_idx == -1:
+                return "".join(out), True
+            in_comment = False
+            pos = end_idx + 3
+        else:
+            start_idx = line.find("<!--", pos)
+            if start_idx == -1:
+                out.append(line[pos:])
+                break
+            out.append(line[pos:start_idx])
+            in_comment = True
+            pos = start_idx + 4
+    return "".join(out), in_comment
+
+
+def _classify_markdown_lines(
+    lines: list[str],
+    start_idx: int = 0,
+) -> dict[int, tuple[str, str]]:
+    """Classify markdown lines from start_idx into ('normal' | 'fence_delim' | 'fence_body').
+
+    - 'normal': outside code fences, with HTML comments stripped.
+    - 'fence_delim': opening/closing ``` or ~~~ delimiter line (not substantive body).
+    - 'fence_body': line inside a fenced code block (substantive iff non-whitespace; ignored as metadata).
+    """
+    classified: dict[int, tuple[str, str]] = {}
+    in_fence_char: str | None = None
+    in_fence_len = 0
+    in_comment = False
+
+    for idx in range(start_idx, len(lines)):
+        raw_ln = lines[idx]
+        if in_fence_char is not None:
+            stripped_close = raw_ln.lstrip(" ")
+            if (
+                len(raw_ln) - len(stripped_close) <= 3
+                and stripped_close.startswith(in_fence_char * in_fence_len)
+                and not stripped_close.rstrip().replace(in_fence_char, "")
+            ):
+                in_fence_char = None
+                in_fence_len = 0
+                classified[idx] = ("", "fence_delim")
+            else:
+                classified[idx] = (raw_ln, "fence_body")
+            continue
+
+        fence_m = FENCE_OPEN_RE.match(raw_ln)
+        if fence_m and not in_comment:
+            marker = fence_m.group(1)
+            in_fence_char = marker[0]
+            in_fence_len = len(marker)
+            classified[idx] = ("", "fence_delim")
+            continue
+
+        visible, in_comment = _strip_html_comments_line(raw_ln, in_comment)
+        classified[idx] = (visible, "normal")
+
+    return classified
+
+
+def _has_substantive_body(
+    classified: dict[int, tuple[str, str]],
+    skip_indices: set[int] | frozenset[int] = frozenset(),
+) -> bool:
+    """Return True iff there is non-whitespace prose or non-empty fenced content."""
+    return any(
+        kind != "fence_delim" and bool(visible.strip())
+        for idx, (visible, kind) in classified.items()
+        if idx not in skip_indices
+    )
 
 
 def check_adr_note(
@@ -1155,7 +1311,7 @@ def check_adr_note(
     lines = read_utf8_lines(path, rel_label, report)
     if lines is None:
         return
-    parsed = parse_simple_frontmatter(lines)
+    parsed = _parse_simple_frontmatter_strict(lines)
     if parsed is None:
         report.add_issue(
             EXIT_VALIDATION,
@@ -1164,13 +1320,30 @@ def check_adr_note(
             path=rel_label,
         )
         return
-    frontmatter, body_lines = parsed
+    frontmatter, body_lines, dup_keys = parsed
 
-    # Locate H1 heading
+    if "status" in dup_keys:
+        report.add_issue(
+            EXIT_VALIDATION,
+            "NOTE_STATUS_ERROR",
+            "ADR frontmatter 包含重复的 status 字段",
+            path=rel_label,
+        )
+    if "archived" in dup_keys:
+        report.add_issue(
+            EXIT_VALIDATION,
+            "NOTE_ARCHIVED_DATE_ERROR",
+            "ADR frontmatter 包含重复的 archived 字段",
+            path=rel_label,
+        )
+
+    # Locate H1 heading (skipping blank lines / pure HTML comments before H1)
     h1_idx: int | None = None
+    in_comment_pre = False
     for idx, ln in enumerate(body_lines):
-        if ln.strip():
-            if H1_RE.match(ln):
+        visible_pre, in_comment_pre = _strip_html_comments_line(ln, in_comment_pre)
+        if visible_pre.strip():
+            if H1_RE.match(visible_pre.lstrip()):
                 h1_idx = idx
             break
     if h1_idx is None:
@@ -1182,76 +1355,165 @@ def check_adr_note(
         )
         return
 
-    # Track metadata lines consumed so status-only headings never pass as substantive body.
-    consumed_indices: set[int] = {h1_idx}
-    status_raw: str | None = frontmatter.get("status")
-    archived_date_raw: str | None = frontmatter.get("archived")
+    status_entries: list[str] = []
+    archived_entries: list[str] = []
+    has_empty_status = False
+    has_empty_archived = False
 
-    scan_limit = min(len(body_lines), h1_idx + 25)
-    for idx in range(h1_idx + 1, scan_limit):
-        ln = body_lines[idx].strip()
-        m_st = ADR_STATUS_LINE_RE.fullmatch(ln)
+    if "status" in frontmatter:
+        if frontmatter["status"]:
+            status_entries.append(frontmatter["status"])
+        else:
+            has_empty_status = True
+    if "archived" in frontmatter:
+        if frontmatter["archived"]:
+            archived_entries.append(frontmatter["archived"])
+        else:
+            has_empty_archived = True
+
+    # Single pass after H1: ignore metadata inside fenced code blocks or HTML comments,
+    # scan entire document for explicit Status/Archived declarations, and track substantive body.
+    consumed_indices: set[int] = {h1_idx}
+    classified_after_h1 = _classify_markdown_lines(body_lines, start_idx=h1_idx + 1)
+
+    idx = h1_idx + 1
+    while idx < len(body_lines):
+        visible, kind = classified_after_h1[idx]
+        if kind != "normal":
+            idx += 1
+            continue
+        stripped = visible.strip()
+        if not stripped:
+            idx += 1
+            continue
+
+        m_st = ADR_STATUS_ANY_RE.fullmatch(stripped)
         if m_st:
             consumed_indices.add(idx)
-            if status_raw is None:
-                status_raw = m_st.group(1).strip()
-        m_ar = ADR_ARCHIVED_LINE_RE.fullmatch(ln)
+            val = m_st.group(1).strip()
+            if val:
+                status_entries.append(val)
+            else:
+                has_empty_status = True
+            idx += 1
+            continue
+
+        m_ar = ADR_ARCHIVED_ANY_RE.fullmatch(stripped)
         if m_ar:
             consumed_indices.add(idx)
-            if archived_date_raw is None:
-                archived_date_raw = m_ar.group(1).strip()
+            val = m_ar.group(1).strip()
+            if val:
+                archived_entries.append(val)
+            else:
+                has_empty_archived = True
+            idx += 1
+            continue
 
-    for idx in range(h1_idx + 1, len(body_lines)):
-        if ADR_STATUS_HEADING_RE.fullmatch(body_lines[idx].strip()):
+        if ADR_STATUS_HEADING_RE.fullmatch(stripped):
             consumed_indices.add(idx)
+            found_val = False
             for sub in range(idx + 1, min(len(body_lines), idx + 6)):
-                cand = body_lines[sub].strip()
-                if cand:
-                    consumed_indices.add(sub)
-                    if status_raw is None:
-                        status_raw = cand
+                sub_vis, sub_kind = classified_after_h1[sub]
+                if sub_kind != "normal":
                     break
-            break
+                cand = sub_vis.strip()
+                if not cand:
+                    continue
+                if cand.startswith("#"):
+                    break
+                consumed_indices.add(sub)
+                status_entries.append(cand)
+                found_val = True
+                break
+            if not found_val:
+                has_empty_status = True
+            idx += 1
+            continue
 
-    status_token = ""
-    if status_raw:
-        status_token = re.split(r"[\s—\-:(]", status_raw, maxsplit=1)[0].lower()
-        if status_token not in ADR_STATUSES:
+        idx += 1
+
+    # Validate explicit status declarations
+    if has_empty_status:
+        report.add_issue(
+            EXIT_VALIDATION,
+            "NOTE_STATUS_ERROR",
+            "ADR 状态声明不能为空",
+            path=rel_label,
+        )
+
+    valid_tokens: list[str] = []
+    for raw_st in status_entries:
+        tok = re.split(r"[\s—\-:(]", raw_st, maxsplit=1)[0].lower()
+        if tok not in ADR_STATUSES:
             report.add_issue(
                 EXIT_VALIDATION,
                 "NOTE_STATUS_ERROR",
-                f"ADR 状态非法：{status_raw!r}（允许 {sorted(ADR_STATUSES)}）",
+                f"ADR 状态非法：{raw_st!r}（允许 {sorted(ADR_STATUSES)}）",
                 path=rel_label,
             )
+        else:
+            valid_tokens.append(tok)
+
+    distinct_tokens = sorted(set(valid_tokens))
+    if len(distinct_tokens) > 1:
+        report.add_issue(
+            EXIT_VALIDATION,
+            "NOTE_STATUS_ERROR",
+            f"ADR 状态声明存在冲突：{distinct_tokens}",
+            path=rel_label,
+        )
+
+    # Validate explicit archived declarations
+    valid_archived_dates: list[str] = []
+    if has_empty_archived:
+        report.add_issue(
+            EXIT_VALIDATION,
+            "NOTE_ARCHIVED_DATE_ERROR",
+            "ADR 归档日期声明不能为空",
+            path=rel_label,
+        )
+    for raw_ar in archived_entries:
+        if not valid_date(raw_ar):
+            report.add_issue(
+                EXIT_VALIDATION,
+                "NOTE_ARCHIVED_DATE_ERROR",
+                f"ADR 归档日期格式或日历日期无效：{raw_ar!r}",
+                path=rel_label,
+            )
+        else:
+            valid_archived_dates.append(raw_ar)
+
+    if len(set(valid_archived_dates)) > 1:
+        report.add_issue(
+            EXIT_VALIDATION,
+            "NOTE_ARCHIVED_DATE_ERROR",
+            f"ADR 归档日期声明存在冲突：{sorted(set(valid_archived_dates))}",
+            path=rel_label,
+        )
 
     if archived:
-        if status_token in ADR_NON_ARCHIVABLE_STATUSES:
-            report.add_issue(
-                EXIT_VALIDATION,
-                "NOTE_STATUS_ERROR",
-                f"{status_token} 状态的 ADR 未曾实施，禁止归档封存",
-                path=rel_label,
-            )
-        if not archived_date_raw or not valid_date(archived_date_raw):
+        for tok in distinct_tokens:
+            if tok in ADR_NON_ARCHIVABLE_STATUSES:
+                report.add_issue(
+                    EXIT_VALIDATION,
+                    "NOTE_STATUS_ERROR",
+                    f"{tok} 状态的 ADR 未曾实施，禁止归档封存",
+                    path=rel_label,
+                )
+        if not valid_archived_dates and not has_empty_archived and not archived_entries:
             report.add_issue(
                 EXIT_VALIDATION,
                 "NOTE_ARCHIVED_DATE_ERROR",
                 "已归档 ADR 必须包含有效的 Archived: YYYY-MM-DD（或 frontmatter archived）",
                 path=rel_label,
             )
-        return
 
-    # Active ADR must have substantive body beyond H1 and consumed metadata lines
-    substantive = any(
-        ln.strip()
-        for idx, ln in enumerate(body_lines)
-        if idx > h1_idx and idx not in consumed_indices
-    )
-    if not substantive:
+    # Both active and archived ADRs must have substantive body beyond H1, metadata, empty fences & comments
+    if not _has_substantive_body(classified_after_h1, skip_indices=consumed_indices):
         report.add_issue(
             EXIT_VALIDATION,
             "NOTE_EMPTY_BODY",
-            "ADR 正文不能为空",
+            "归档 ADR 正文不能为空" if archived else "ADR 正文不能为空",
             path=rel_label,
         )
 
@@ -1404,25 +1666,34 @@ def execute_guard(
     cli_mode: str,
     cli_classes: str | None,
     cli_policy_path: Path | None,
+    expect_unsealed: list[str] | None = None,
     report: GuardReport | None = None,
 ) -> GuardReport:
     if report is None:
         report = GuardReport(
-            mode=cli_mode if cli_mode in VALID_POLICY_MODES else "lifecycle",
+            mode=cli_mode if cli_mode in VALID_POLICY_MODES else "auto",
             root=str(root),
             repo=str(repo) if repo is not None else None,
-            notes_dir=notes_dir_raw or DEFAULT_NOTES_DIR,
+            notes_dir=notes_dir_raw,
             base=base,
+            base_status="failed" if base is not None else "not_requested",
             seal_requested=seal,
         )
 
-    # 1. Validate optional relative path arguments & --base early
+    # 1. Validate optional relative path arguments, --expect-unsealed & --base early
     repo_subdir: PurePosixPath | None = None
     if repo_subdir_raw:
         repo_subdir = parse_relative_posix_dir(
             repo_subdir_raw, "--repo-subdir", allow_dot=True
         )
+    expected_unsealed_set: set[str] | None = None
+    if expect_unsealed is not None:
+        expected_unsealed_set = {
+            parse_relative_posix_file(item, "--expect-unsealed")
+            for item in expect_unsealed
+        }
     if base is not None:
+        report.base_status = "failed"
         validate_base_ref(base)
 
     # 2. Validate --root existence
@@ -1450,6 +1721,7 @@ def execute_guard(
         )
         baseline_ctx = (repo_top, base_commit)
         report.base_commit = base_commit
+        report.base_status = "resolved"
         if is_auto_dir_selection:
             baseline_candidates = (
                 AUTO_CANDIDATES
@@ -1570,8 +1842,8 @@ def execute_guard(
             )
             return report
         try:
-            manifest_text = manifest_path.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
+            manifest_text = _read_bounded_utf8(manifest_path)
+        except (OSError, UnicodeError, ValueError) as exc:
             report.add_issue(
                 EXIT_USAGE_OR_DATA,
                 "MANIFEST_READ_ERROR",
@@ -1595,16 +1867,19 @@ def execute_guard(
             repo_subdir=repo_subdir,
             notes_dir_rel=notes_dir_rel,
         )
-        old_manifest = (
-            load_manifest_at_commit(
-                repo_top=repo_top,
-                commit=base_commit,
-                base_label=base,
-                git_manifest_rel=git_manifest_rel,
-                mode=policy.mode,
-            )
-            or {}
+        old_manifest_raw = load_manifest_at_commit(
+            repo_top=repo_top,
+            commit=base_commit,
+            base_label=base,
+            git_manifest_rel=git_manifest_rel,
+            mode=policy.mode,
         )
+        report.baseline_manifest_path = git_manifest_rel
+        report.baseline_manifest_found = old_manifest_raw is not None
+        report.baseline_entries_count = (
+            len(old_manifest_raw) if old_manifest_raw is not None else 0
+        )
+        old_manifest = old_manifest_raw or {}
         for name, digest in sorted(old_manifest.items()):
             if name not in current_manifest:
                 report.add_issue(
@@ -1808,11 +2083,29 @@ def execute_guard(
                 path=name,
             )
 
-    # 10. Compute unsealed vs newly_sealed strictly
+    # 10. Compute unsealed vs newly_sealed strictly (with optional --expect-unsealed scope gate)
     new_names = sorted(found_archived.keys() - current_manifest.keys())
     report.notes_checked = note_count
     report.archived_files_count = len(found_archived)
     report.manifest_entries_count = len(current_manifest)
+
+    if expected_unsealed_set is not None:
+        actual_set = set(new_names)
+        extra_unsealed = sorted(actual_set - expected_unsealed_set)
+        missing_unsealed = sorted(expected_unsealed_set - actual_set)
+        if extra_unsealed or missing_unsealed:
+            parts_msg: list[str] = []
+            if extra_unsealed:
+                parts_msg.append(f"多出未核准待封存项：{extra_unsealed}")
+            if missing_unsealed:
+                parts_msg.append(f"缺少预期待封存项：{missing_unsealed}")
+            report.add_issue(
+                EXIT_VALIDATION,
+                "SEAL_SCOPE_MISMATCH",
+                "待封存集合与 --expect-unsealed 授权清单不一致（已停止写盘）："
+                + "；".join(parts_msg),
+                path=extra_unsealed[0] if extra_unsealed else missing_unsealed[0],
+            )
 
     if new_names and not seal:
         report.unsealed_count = len(new_names)
@@ -1822,12 +2115,12 @@ def execute_guard(
             report.add_issue(
                 EXIT_VALIDATION,
                 "UNSEALED_FILE",
-                f"归档文件尚未封存（请审阅 diff 后使用 --seal 封存）：{name}",
+                f"归档文件尚未封存（只读检查未写盘；须逐项核对完整待封存清单、完整 diff 及封存授权后再显式执行 --seal）：{name}",
                 path=name,
             )
     elif new_names and seal:
         if report.issues:
-            # Never seal when ANY validation, Git, or security issue exists.
+            # Never seal when ANY validation, Git, scope-mismatch, or security issue exists.
             report.unsealed_count = len(new_names)
             report.newly_sealed_count = 0
             report.unsealed_files = new_names
@@ -1875,21 +2168,35 @@ def format_markdown(report: GuardReport) -> str:
     status_label = (
         "PASS" if report.exit_code == EXIT_OK else f"FAIL (exit {report.exit_code})"
     )
+    notes_dir_label = report.notes_dir if report.notes_dir is not None else "未选定"
     lines = [
         f"## Notes Guard v2 — {status_label}",
         "",
         (
-            f"- 模式：`{report.mode}` ｜ 记录目录：`{report.notes_dir}` ｜ "
+            f"- 模式：`{report.mode}` ｜ 记录目录：`{notes_dir_label}` ｜ "
             f"已校验记录：{report.notes_checked} 个 ｜ 归档文件：{report.archived_files_count} 个 ｜ "
             f"清单已封存：{report.manifest_entries_count} 个 ｜ "
             f"待封存：{report.unsealed_count} 个 ｜ 本次新增封存：{report.newly_sealed_count} 个"
         ),
     ]
     if report.base:
-        base_info = f"`{report.base}`"
-        if report.base_commit:
-            base_info += f" (`{report.base_commit[:12]}`)"
-        lines.append(f"- 可信基线：{base_info}")
+        if report.base_commit and report.base_status == "resolved":
+            base_line = f"- 基线提交（已解析）：`{report.base}` (`{report.base_commit[:12]}`)"
+            if report.baseline_manifest_path is not None:
+                found_label = (
+                    f"已找到，{report.baseline_entries_count} 项"
+                    if report.baseline_manifest_found
+                    else "基线中不存在，0 项"
+                )
+                base_line += f" ｜ 基线清单：`{report.baseline_manifest_path}`（{found_label}）"
+            lines.append(base_line)
+        else:
+            lines.append(f"- 请求基线：`{report.base}`（解析失败，未完成基线比较）")
+    if report.unsealed_files:
+        lines.append(
+            f"- 完整待封存清单（共 {len(report.unsealed_files)} 项，未获封存授权严禁执行 --seal）："
+            + ", ".join(f"`{p}`" for p in report.unsealed_files)
+        )
     if report.newly_sealed_files:
         lines.append(
             "- 本次新增封存项：" + ", ".join(f"`{p}`" for p in report.newly_sealed_files)
@@ -1943,6 +2250,13 @@ def build_parser() -> GuardArgumentParser:
         help="审阅封存 diff 后，仅追加新增归档文件的 SHA-256 哈希（原子写，禁止缩写）",
     )
     parser.add_argument(
+        "--expect-unsealed",
+        action="append",
+        default=None,
+        metavar="REL_PATH",
+        help="可选：显式声明本次获准封存的归档相对路径（可重复指定）；与实际待封存集不一致即拒绝写盘",
+    )
+    parser.add_argument(
         "--notes-dir",
         default=None,
         help=f"相对于 --root 的记录目录路径（省略时在 auto 模式下自动探测 {DEFAULT_NOTES_DIR} 或 docs/adr）",
@@ -1950,7 +2264,7 @@ def build_parser() -> GuardArgumentParser:
     parser.add_argument(
         "--classes",
         default=None,
-        help="逗号分隔的允许分类列表（覆盖策略文件与内置分类，例如 theory,experiment,dataset）",
+        help="逗号分隔的允许分类列表（完整替换策略文件与内置分类，例如 theory,experiment,dataset）",
     )
     parser.add_argument(
         "--policy",
@@ -1994,11 +2308,12 @@ def main(argv: list[str] | None = None) -> int:
         args = parser.parse_args(raw_argv)
         requested_format = args.format
         report = GuardReport(
-            mode=args.mode if args.mode in VALID_POLICY_MODES else "lifecycle",
+            mode=args.mode if args.mode in VALID_POLICY_MODES else "auto",
             root=str(args.root),
             repo=str(args.repo) if args.repo is not None else None,
-            notes_dir=args.notes_dir or DEFAULT_NOTES_DIR,
+            notes_dir=args.notes_dir,
             base=args.base,
+            base_status="failed" if args.base is not None else "not_requested",
             seal_requested=args.seal,
         )
         execute_guard(
@@ -2011,6 +2326,7 @@ def main(argv: list[str] | None = None) -> int:
             cli_mode=args.mode,
             cli_classes=args.classes,
             cli_policy_path=args.policy,
+            expect_unsealed=args.expect_unsealed,
             report=report,
         )
     except GuardError as exc:

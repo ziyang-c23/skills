@@ -3,7 +3,10 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
+import shlex
 import shutil
+from urllib.parse import urlsplit
 import subprocess
 import sys
 import tempfile
@@ -20,17 +23,25 @@ class PackageTests(unittest.TestCase):
     def test_identity_and_license(self):
         entry = (PACKAGE / "SKILL.md").read_text(encoding="utf-8")
         self.assertRegex(entry, r"^---\nname: repo-docs\ndescription: [^\n]+\n---\n")
-        self.assertTrue(75 <= len(entry.splitlines()) <= 110)
+        self.assertTrue(80 <= len(entry.splitlines()) <= 100)
         ui = (PACKAGE / "agents/openai.yaml").read_text(encoding="utf-8")
         self.assertRegex(ui, r'default_prompt: "[^"]*\$repo-docs\b')
-        self.assertIn("Copyright (c) 2026 DeepSeek", (PACKAGE / "LICENSE").read_text(encoding="utf-8"))
-        self.assertIn("WncFht/agent-maintenance", (PACKAGE / "NOTICE").read_text(encoding="utf-8"))
+        self.assertIn("policy:\n  allow_implicit_invocation: true", ui)
+        license_text = (PACKAGE / "LICENSE").read_text(encoding="utf-8")
+        notice = (PACKAGE / "NOTICE").read_text(encoding="utf-8")
+        self.assertIn("Copyright (c) 2026 ziyang-c23", license_text)
+        self.assertIn("Scope", license_text)
+        self.assertIn(license_text.split("\nScope")[0].strip().replace("ziyang-c23", "DeepSeek"), notice)
+        self.assertIn("WncFht/agent-maintenance", notice)
+        self.assertIn("deepseek-ai/deepseek-harness", notice)
 
     def test_closed_tree(self):
         runtime = {SCRIPT}
-        for folder in ("references", "assets"):
-            runtime.update(path.relative_to(PACKAGE) for path in (PACKAGE / folder).glob("*.md"))
-        self.assertEqual(len(runtime), 10)
+        runtime.update(Path("references", name + ".md") for name in (
+            "pages-and-ia", "comments-and-residue", "verification-and-sync",
+            "upgrades-and-postmortems", "experiments", "sources", "cases"))
+        runtime.update(Path("assets", name + ".md") for name in (
+            "tutorial", "module-readme", "upgrade-guide", "postmortem"))
         expected = runtime | {Path(p) for p in (
             "SKILL.md", "LICENSE", "NOTICE", "agents/openai.yaml", "tests/routing.md",
             "tests/test_doc_guard.py", "tests/test_package.py")}
@@ -51,8 +62,51 @@ class PackageTests(unittest.TestCase):
             _, links = guard.parse(path.read_text(encoding="utf-8"))
             if path.name == "SKILL.md":
                 self.assertEqual({Path(url) for _, url in links}, runtime)
+            elif path.relative_to(PACKAGE) == Path("references/sources.md"):
+                self.assertTrue(links)
+                for _, url in links:
+                    parts = urlsplit(url)
+                    self.assertEqual(parts.scheme, "https")
+                    self.assertTrue(parts.hostname and "." in parts.hostname)
+                    self.assertIsNone(parts.username)
             else:
                 self.assertFalse(links, path)
+
+    def test_source_catalog(self):
+        source = (PACKAGE / "references/sources.md").read_text(encoding="utf-8")
+        self.assertIn("2026-12-25", source)
+        entries = [line for line in source.splitlines() if line.startswith("- SRC-")]
+        ids = [line.split()[1] for line in entries]
+        self.assertEqual(ids, [f"SRC-{n:03}" for n in range(1, 25)])
+        for line in entries:
+            self.assertEqual(len(guard.parse(line)[1]), 1)
+            self.assertRegex(line, r"\) — (CC BY|Copyright|MIT|Apache|BSD|Public Domain|IETF RFC)")
+        for path in PACKAGE.rglob("*.md"):
+            used = set(re.findall(r"SRC-\d+", path.read_text(encoding="utf-8")))
+            self.assertFalse(used - set(ids), path)
+        commits = re.findall(r"\b[a-f0-9]{40}\b", (PACKAGE / "NOTICE").read_text(encoding="utf-8"))
+        self.assertEqual(len(commits), 2)
+        for sha in commits:
+            self.assertIn("/tree/" + sha, source)
+
+    def test_skill_md_exit_codes_and_cli_flags_sync(self):
+        entry = (PACKAGE / "SKILL.md").read_text(encoding="utf-8")
+        exits = next(line for line in entry.splitlines() if line.startswith("退出码"))
+        self.assertEqual(re.findall(r"\d+", exits), ["0", "1", "2", "4"])
+        flags = set()
+        examples = re.findall(r"^python3 .+$", entry, re.M)
+        self.assertEqual(len(examples), len(guard.COMMANDS))
+        for command, example in zip(guard.COMMANDS, examples):
+            args = shlex.split(example)
+            self.assertEqual(args[:5], ["python3", "-I", "-B", "${SKILL_DIR:?}/scripts/doc_guard.py", command])
+            self.assertIn("${ROOT:?}", args)
+            help_text = subprocess.check_output(
+                [sys.executable, "-I", "-B", str(PACKAGE / SCRIPT), command, "--help"], text=True)
+            available = set(re.findall(r"--[\w-]+", help_text)) - {"--help"}
+            self.assertTrue({a for a in args if a.startswith("--")} <= available)
+            flags.update(available)
+        self.assertEqual(set(re.findall(r"--[a-z][\w-]*", entry)), flags)
+
 
     def test_isolated_bootstrap(self):
         scratch = Path(os.environ.get("TMPDIR") or Path.cwd() / "tmp" / "repo-docs-tests")
@@ -68,8 +122,10 @@ class PackageTests(unittest.TestCase):
                 proc = subprocess.run(args, cwd=folder, capture_output=True, text=True)
                 self.assertEqual(proc.returncode, 0, proc)
                 result = json.loads(proc.stdout)
-                self.assertGreaterEqual(result["scanned"], 11)
+                suffixes = {".md", ".py", ".yaml"} if command == "residue" else {".md"}
+                self.assertEqual(result["scanned"], sum(p.suffix in suffixes for p in root.rglob("*")))
                 if command == "links":
                     self.assertFalse(result["findings"])
+                    self.assertEqual(result["skipped_external"], 24)
                 if command == "residue":
                     self.assertTrue(all(i["advisory_only"] for i in result["findings"]))

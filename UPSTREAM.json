@@ -546,19 +546,24 @@
         }
       ],
       "files": {
-        "LICENSE": "a1f8263fea573598473275e7371bfc6fc86f38d3ad5d72440b8bfa3356d3e779",
-        "NOTICE": "8b8a80fd0af744bcd45781ee45d9d2da5fbf44abb762f1df5d5f82c2c227f3d6",
-        "SKILL.md": "81f5a2ca4db40885c070d4702a8fe198643f7fed9bff82c688dabd732ab8f9ac",
-        "agents/openai.yaml": "013c8bc8e17ea028af15d96d016bf8d6f8fc3b11c719ac6349cb7512b183a70b",
-        "references/controls-and-pathologies.md": "4b57e754e57152a1c507f92b1905f28ac41a92ba4dcda0512bc9719843ea42de",
-        "references/project-scope-and-hosts.md": "3a3799be780844991f8f8f8a34e1ec68595adc532ce5ef0057b687b9baecee78",
-        "references/skill-packaging-and-routing.md": "c9b2cf5331a6757686926847836b7557e2173d75ea9ecaa1340d21ffbd4d122e",
-        "references/verification-and-ablation.md": "d20cf624424d81789b05fac945c79ab49bc25a15fed769c3814fcc6a8b4648ee",
-        "scripts/check_instructions.py": "42c1d7b3fd0836dbea7642f06a641d739255f044cb080e1795b1db3d1e36cc51",
-        "tests/cases.md": "0cd5957f31232ac151e25a3f84ee4bbabd435a3f9cb5e9299e8c9aeeb7c9c8a6",
-        "tests/test_check_instructions.py": "135405cc73f4ac52d11a25b9963426cb47d1d3ece8210e4e89134a68a8330930"
+        "LICENSE": "91924bf7ae21fc101c4edee665c46d8a8ad444a9088dcf5324aad02f41750bb2",
+        "NOTICE": "45ed2ed113516ef343c0d773489c8449960acf24d7330ee4a5f2943faf8d29ad",
+        "SKILL.md": "1e202a5f1de4a65b9a4b93848b6231aacccb948b8dfaed9d85bce227de78d7ee",
+        "agents/openai.yaml": "f8926fbbd41516f837263386de8507777874f9531c82f7f4a40f625401ac75f7",
+        "references/cases.md": "0668f585deda29f937649414999ed2eab50887f377cdf4615650e04b363bab25",
+        "references/controls-and-pathologies.md": "5b4af4ff849ea77952b11ea93c0853a9b0bea76a88ba32461e77fd6df246d94c",
+        "references/project-scope-and-hosts.md": "0adfb5a6530068975994aeb07c18ea8e917119f36bec8d5fbd4e10efcb6a5a4d",
+        "references/skill-packaging-and-routing.md": "5e848f2a095b5b3909c437a61202b2f5a3486b31e3e78a145619f697d8f36608",
+        "references/sources.md": "6fef93643d28db342c911390a3b6c1f003ac98c2bad898d55c503797cf17a8b5",
+        "references/verification-and-ablation.md": "510a6435f24f21d8628a12ecface523ffc20ae7008f2f579573d81caf85f4b11",
+        "scripts/check_instructions.py": "c2c0c3ea423552b4967c54aa3780dbc5ff63cf37467e722e7612bd063a8e9efa",
+        "tests/routing.md": "c5cd2ccdd923a8967188d27194708717133756a1c557191ef67e5c143cda99c6",
+        "tests/test_check_instructions.py": "e4bae34faf72b8f61a48bdcfebadd147988dafbcafb42c8f10b5e6c108708f39"
       },
-      "snapshot_sha256": "2f989e2be34f4298103034449a5fb240b65035e56aec0391ec61797f67bae8f0"
+      "snapshot_sha256": "1fcb62bd072b91ab9efa66ffa1ee51aafb4bd2ecadb501e095d8d780d402cd48",
+      "local_modifications": [
+        "Add 30 sources and worked cases, rename the routing suite, and harden instruction checks and path redaction"
+      ]
     },
     {
       "name": "repo-docs",
@@ -579,25 +584,30 @@
         }
       ],
       "files": {
-        "LICENSE": "ebb4f09972aee8608be255debaf78451a68e95c290f55c240dec2ecfa16ea6be",
-        "NOTICE": "0db0c4864f6af56254b58c648b8d780c24e971ef21a3ac22365a3c261072bb66",
-        "SKILL.md": "d488ce4d93d76661f67e6c8d6f04c54ecbd85806d0a3a9152c285d62a1cededb",
-        "agents/openai.yaml": "60f96ed28f97c19adfa2707ea2587809674925d9b3effbb4602659c1cf2bdb22",
-        "assets/module-readme.md": "d8baed0eb3f02648ae4ac53ada066ea05323959ea99b56f8e9c74fbe28898042",
-        "assets/postmortem.md": "cfad2f476b93ea99962785a59fc41cbd67592928e5a978cad24aa4b386d7c607",
-        "assets/tutorial.md": "d918d06a325bea9c915ee87004e39737247bf656737a834c7671a5a90f599643",
-        "assets/upgrade-guide.md": "0b01de2669bc647295a32070b732b1a14f7b550d34785ee85db0d655dd7c6129",
-        "references/comments-and-residue.md": "74a572f0f2a93eef5da45334ad752ed169add231b597649c7401a32dc75035a6",
-        "references/experiments.md": "9facb6ec52e7a92fd3f8d40399ffa13319c9daff2e2e0abf9b9450d05d09443f",
-        "references/pages-and-ia.md": "388ecd39ed2b6dbe5fefb34dd1def6f464f8b7edb7a5b97ffd2964d4d3086df0",
-        "references/upgrades-and-postmortems.md": "b9b165cfd48a97053a2d554ce9f3906ea1dff10e30dc830afe37076ba7a3a9b1",
-        "references/verification-and-sync.md": "1b5918bd9ec0bdcd90203a998ab0ba8628be5ac0ac249f9b0994aac862ba20fc",
-        "scripts/doc_guard.py": "43a4a2daeb8be80d58afe08ae5755919a8b53cdba87f768fa1594923bcd31e54",
-        "tests/routing.md": "1a2450edda920a6a7cd956f481fc3255ec3e282bebdd08aaf3a3161ddbb40364",
-        "tests/test_doc_guard.py": "adaf9fe210bab2ae3addc1ef4243ba93a0c12f8e19c6390a9922865093306624",
-        "tests/test_package.py": "9580d42900e964d8f36acd98646a16c38c980b9b5f14df083bb57b6408e6fbd3"
+        "LICENSE": "fc0a2b0022bdbb45fe33fc02e105abb3db778957384bfa5e63ef056a6714c91e",
+        "NOTICE": "5d10949ed8b24f9ca0a0385d8e7a870bbf232714130f2367ae65dfae30970563",
+        "SKILL.md": "d4bfff5eafc3e91a6a1906b72b1734540ba296b3794bdf99a7612b96b95640d4",
+        "agents/openai.yaml": "7748134a8eb3291c3b8de4134b9e31bc5c72a7dbe97129d9ef5a3d584888fbfe",
+        "assets/module-readme.md": "340f52536c1536f2c08db048a3c3e4d4334c0399e27fbd6425e7feb1864321a8",
+        "assets/postmortem.md": "1d9e82687f4d60166283f4506b4dd8a5479bc3632989d4fce1d8055d16688518",
+        "assets/tutorial.md": "fd5106a95b28ecea0eb62aa4fcfb2a298d0edff2a18d9188d95022d7cbd70861",
+        "assets/upgrade-guide.md": "6a06c71bed0fc32f77214a8e5fee5d7af5b87a738d42b76abe208ec5ebd1cd30",
+        "references/cases.md": "cba48850a01bda7fa2cd4f466053c0c30607766c63235f62846c7c58842c5284",
+        "references/comments-and-residue.md": "fabff2a11d36f5886e51e80b9305e37c95fd1aaafd9a1da25fec8034ba0d7ab2",
+        "references/experiments.md": "53e348baaf57a74fbcf3c90cba1bc12cfae04b30b1d7086517f7ed797190bf44",
+        "references/pages-and-ia.md": "6303d694f21bbc992e49a66941bcd2ffbc3104ee41e12a693424d8658e752a8d",
+        "references/sources.md": "074cfbc9c6c797ed8a60351914ed2c6de8ae815b61c6931d6ddddcf7019e8c22",
+        "references/upgrades-and-postmortems.md": "17f0bd5856112ac9b6abfe4dfbf020140dad1aa780ebde40e4c972c31a6b3458",
+        "references/verification-and-sync.md": "1229825ba63f5a740df5fb4ba765d6e5b7c80ca8472d20d545b22f31c28c98b2",
+        "scripts/doc_guard.py": "e7c33c1047c6e1ce7460b80878e19a32c79aabc80e1c0cefa5d646a403af5e04",
+        "tests/routing.md": "ca07ef8babbf5ad954929807b5af6f703067ee6f97c0bdb6ba832c2b242f1bca",
+        "tests/test_doc_guard.py": "14149d77e699af096f66a412c3f361840cf03032dd3cd81776a12b0d0d3a0010",
+        "tests/test_package.py": "e3005593840c2deb245d35f80cf71dfb00524624713fdd607671d8d0a22a705e"
       },
-      "snapshot_sha256": "8fa89904956ada94b4ab4244eba60523f2f9b24b07f091aa7596001eefec45e8"
+      "snapshot_sha256": "3c233fd73d4937393537d9530861b3afb6497afa05c486a576fdae0df1fd3bc4",
+      "local_modifications": [
+        "Add 24 sources and worked cases, expand routing coverage, and strengthen Markdown and link checks"
+      ]
     },
     {
       "name": "decision-memory",
@@ -630,21 +640,26 @@
       "files": {
         "LICENSE": "9ebdaa33d6b6bfb25899b24ad5e9efcd821a5b73b48c6f7c2431f7b7695a317c",
         "NOTICE": "1be6f5200e424ac40267478cd6b7dde493aa89f80bb8c2d8de32d86a838bb149",
-        "SKILL.md": "23cc2571f4ca273fdfc2fb02affe18d8747fa326f1427b085dfe7c31e870b497",
-        "agents/openai.yaml": "d1501b8345d6d0c5898cf28de7a2ca7c1897c1e12fed718ffb99f6ab99ebe47f",
-        "assets/adr-minimal.md": "5aa92b6541063aeeaa9f3de46ccd533b7a512d6c48e8130dda075877ddef741e",
-        "assets/archived-agents.md": "6bb8911fbb450e0bab031204bd97401416e8b06028b66156e3d3d49edf1c0c89",
-        "assets/glossary-minimal.md": "8cf1c9914a0e9095e0913491d28984775335682aa714417c70b06491b8a0f7af",
-        "assets/note-implemented.md": "cd78b7487bae0bc030b818de79937cd966deebb11aee6e163a25d4342a3a64cc",
-        "assets/note-proposed.md": "cbddfad3d65ddf597de52e37de33ad9e30878b707323a2602a13f43033522b80",
-        "references/admission-and-tiers.md": "c6832c94eefa1e9cb644a6d6aa04eaf43dd843c55a42f4ad282cede0499fd48a",
-        "references/glossary-and-notation.md": "cfae913c158cdacaed021589629404e9a4920e53920f33a0c89af44fa2fe1fc5",
-        "references/lifecycle-and-archiving.md": "66f42304bb2b82ce6790bd8598930d83c3b232719be3fe8275d37442fbaa82fe",
-        "references/sources.md": "c9713107d2097006f42b2fad1abb3d03083ae190d8016dcd46c0025e2b9e6238",
-        "scripts/notes_guard.py": "90ae26b256b7f9a84c18c01214440d537ec5047b198b0c26352844806e75041a",
-        "tests/test_notes_guard.py": "bedbd3150b63cf56dad5f5fbfca573db5cc7ddde3f852adc9a029e165ce02f65"
+        "SKILL.md": "1f4f26c47863125ce6fe086ddc5627e32891bd9b277101df3b3b4b9b1252241a",
+        "agents/openai.yaml": "6836a22fea6112848a84ea5aba5c6758338c046b96a9adb42d09c1edfc354708",
+        "assets/adr-minimal.md": "e5ab091ac6707b2b2566526275869cb3c3565cca795b2ced34e10fa08cdd44f7",
+        "assets/archived-agents.md": "c6c7bbf2e4fee7e9eec1cc850f6f40f80e246047998a04574b1b36f33f11ba79",
+        "assets/glossary-minimal.md": "d10f299126bef6b9154b39c62fef0b3fe5c89a2cfcb5e9709a16dd59c7aeacd5",
+        "assets/note-implemented.md": "ab2eed623b901b6eb6f653d092ae7dc2bd102ef885b1fda20200e49cb0686de5",
+        "assets/note-proposed.md": "6f0317385134ec82eb540690d0c9e9e75812af5e5402e0c021c2316ebf5a0c27",
+        "references/admission-and-tiers.md": "990c6e75f741aed3369cdb50e07c700ec380b58775772a125575d9be9790b335",
+        "references/cases.md": "32b648235bceb48cdca9747293e3152cadef7a3ed81baaf9fe170bdc53251a68",
+        "references/glossary-and-notation.md": "6dac4113fbff63764974550d40b83032c017d324a4bca208fcecb9142d51bf40",
+        "references/lifecycle-and-archiving.md": "78d16ced847a0fe4fef80c4e636567239272ce79bf9fe013354623d2d4099f27",
+        "references/sources.md": "6c5d49cdf4c14c14562ca3904137331113ff972b2e4f466f93c94713ea2b97cd",
+        "scripts/notes_guard.py": "6e47791353f00958218444c63ca303d4d2b67e9fa8ee0ae1801f3d4096b349d9",
+        "tests/routing.md": "09d6aa2d95a051477a72ae57ebb15f0ebbbc97a206ddebdaa9a3e6e75d804148",
+        "tests/test_notes_guard.py": "eddd2b00d8e76dd3db8919244a9d5b8dc45f40e2d7e95eb05c8b016863863f53"
       },
-      "snapshot_sha256": "0d076f24c1a85b7966bedff8c1d14762cc9149da3a81bc5e9e7adb2fc6c9be36"
+      "snapshot_sha256": "1f54dd41a92c3cec834d7c109639edee11e67b83c4802a06585b9c433eec8c25",
+      "local_modifications": [
+        "Catalog 20 sources, add worked cases and routing tests, and strengthen note validation and lifecycle checks"
+      ]
     }
   ],
   "digest_algorithm": "snapshot_sha256 = SHA256(ASCII(concat(lowercase hex SHA256 of raw file bytes, sorted by relative POSIX path in UTF-8 byte order, no separators))). Includes LICENSE, NOTICE and hidden files."

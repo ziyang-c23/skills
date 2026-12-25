@@ -108,9 +108,15 @@ def git_commit_all(repo_dir: Path, message: str) -> str:
     return res.stdout.strip()
 
 
-def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
+def run_cli(
+    *args: str,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-I", "-B", str(SCRIPT_PATH), *args],
+        cwd=cwd,
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -118,8 +124,18 @@ def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def snapshot_tree(root: Path) -> dict[str, tuple[int, bytes]]:
+    """Capture (mtime_ns, raw_bytes) of all regular files under root for read-only assertions."""
+    snap: dict[str, tuple[int, bytes]] = {}
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and not p.is_symlink():
+            st = p.stat()
+            snap[p.relative_to(root).as_posix()] = (st.st_mtime_ns, p.read_bytes())
+    return snap
+
+
 # ---------------------------------------------------------------------------
-# Guard v2 & adversarial regression test suite (28 cases)
+# Guard v2 & adversarial regression test suite
 # ---------------------------------------------------------------------------
 
 
@@ -323,9 +339,11 @@ class TestNotesGuardV2(unittest.TestCase):
     def test_08_exit_code_3_git_unavailable_or_bad_base(self) -> None:
         notes = self.root / ".agents/notes"
         notes.mkdir(parents=True)
+        ceiling_env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(self.root.parent)}
 
         proc_nogit = run_cli(
-            "--root", str(self.root), "--base", "HEAD", "--format", "json"
+            "--root", str(self.root), "--base", "HEAD", "--format", "json",
+            env=ceiling_env,
         )
         self.assertEqual(proc_nogit.returncode, ng.EXIT_GIT_ERROR)
         self.assertEqual(
@@ -336,7 +354,8 @@ class TestNotesGuardV2(unittest.TestCase):
         write_file(notes / "AGENTS.md", "# Notes\n")
         git_commit_all(self.root, "init")
         proc_badref = run_cli(
-            "--root", str(self.root), "--base", "deadbeefdeadbeef", "--format", "json"
+            "--root", str(self.root), "--base", "deadbeefdeadbeef", "--format", "json",
+            env=ceiling_env,
         )
         self.assertEqual(proc_badref.returncode, ng.EXIT_GIT_ERROR)
 
@@ -1403,6 +1422,432 @@ class TestNotesGuardV2(unittest.TestCase):
         self.assertEqual(data["notes_dir"], "docs/adr")
         self.assertEqual(data["issues"][0]["code"], "MANIFEST_INVALID_JSON")
 
+    # T37: Empty body, late/conflicting rejected status, comments/fences & duplicate JSON keys
+    def test_37_archived_empty_body_rejected_and_metadata_edge_cases(self) -> None:
+        # 1. Lifecycle archived note with empty body -> exit 1 NOTE_EMPTY_BODY, refuses --seal
+        notes = self.root / ".agents/notes"
+        write_file(
+            notes / "archived/feature/2026-01-10-empty.md",
+            "# Agent Note: 空正文归档\n\nStatus: implemented\nArchived: 2026-02-01\n",
+        )
+        proc_lc_empty = run_cli(
+            "--root", str(self.root), "--notes-dir", ".agents/notes",
+            "--mode", "lifecycle", "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_lc_empty.returncode, ng.EXIT_VALIDATION)
+        lc_data = json.loads(proc_lc_empty.stdout)
+        self.assertIn("NOTE_EMPTY_BODY", {i["code"] for i in lc_data["issues"]})
+        self.assertFalse(lc_data["sealed_written"])
+        self.assertFalse((notes / "archive-seals.json").exists())
+
+        # 2. ADR archived empty body + comment-only body + late Status: rejected + conflicting statuses
+        adr_dir = self.root / "docs/adr"
+        write_file(
+            adr_dir / "archived/0001-empty.md",
+            "# Empty Archived ADR\n\nArchived: 2026-03-01\n",
+        )
+        write_file(
+            adr_dir / "archived/0002-comment-only.md",
+            "# Comment Only ADR\n\nArchived: 2026-03-01\n<!-- Status: accepted -->\n",
+        )
+        filler_lines = "\n".join(f"Paragraph line {i}." for i in range(1, 30))
+        write_file(
+            adr_dir / "archived/0003-late-rejected.md",
+            f"# Late Rejected ADR\n\nArchived: 2026-03-01\n\n{filler_lines}\n\nStatus: rejected\n",
+        )
+        write_file(
+            adr_dir / "archived/0004-conflict-status.md",
+            "# Conflicting Status\n\nStatus: accepted\nStatus: rejected\nArchived: 2026-03-01\n\nReal body.\n",
+        )
+        write_file(
+            adr_dir / "archived/0005-fm-dup.md",
+            "---\nstatus: accepted\nstatus: rejected\narchived: 2026-03-01\n---\n\n# Dup FM\n\nReal body.\n",
+        )
+        write_file(
+            adr_dir / "archived/0006-comment-masked-rejected.md",
+            "# Masked Rejected\n\n<!--\nStatus: accepted\n-->\nStatus: rejected\nArchived: 2026-03-01\n\nBody.\n",
+        )
+        proc_adr_bad = run_cli(
+            "--root", str(self.root), "--notes-dir", "docs/adr",
+            "--mode", "adr", "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_adr_bad.returncode, ng.EXIT_VALIDATION)
+        adr_bad_data = json.loads(proc_adr_bad.stdout)
+        self.assertFalse(adr_bad_data["sealed_written"])
+        by_path: dict[str, set[str]] = {}
+        for item in adr_bad_data["issues"]:
+            by_path.setdefault(item["path"] or "", set()).add(item["code"])
+        self.assertIn("NOTE_EMPTY_BODY", by_path["archived/0001-empty.md"])
+        self.assertIn("NOTE_EMPTY_BODY", by_path["archived/0002-comment-only.md"])
+        self.assertIn("NOTE_STATUS_ERROR", by_path["archived/0003-late-rejected.md"])
+        self.assertIn("NOTE_STATUS_ERROR", by_path["archived/0004-conflict-status.md"])
+        self.assertIn("NOTE_STATUS_ERROR", by_path["archived/0005-fm-dup.md"])
+        self.assertIn("NOTE_STATUS_ERROR", by_path["archived/0006-comment-masked-rejected.md"])
+
+        # 3. Status: rejected inside HTML comment or fenced code block MUST NOT false-positive
+        adr_ok = self.root / "docs/decisions"
+        write_file(
+            adr_ok / "archived/0001-comment-and-fence.md",
+            (
+                "# Safe Example ADR\n\n"
+                "Status: implemented\n"
+                "Archived: 2026-04-01\n\n"
+                "<!-- Example comment: Status: rejected -->\n"
+                "```md\n"
+                "Status: rejected\n"
+                "```\n"
+                "Real rationale paragraph.\n"
+            ),
+        )
+        proc_adr_ok = run_cli(
+            "--root", str(self.root), "--notes-dir", "docs/decisions",
+            "--mode", "adr", "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_adr_ok.returncode, ng.EXIT_OK, proc_adr_ok.stdout + proc_adr_ok.stderr)
+
+        # 4. Duplicate JSON keys in manifest and policy MUST fail with exit 2
+        dup_manifest = '{"version": 1, "files": {}, "files": {}}\n'
+        write_file(adr_ok / "archive-seals.json", dup_manifest)
+        proc_dup_m = run_cli(
+            "--root", str(self.root), "--notes-dir", "docs/decisions",
+            "--mode", "adr", "--format", "json",
+        )
+        self.assertEqual(proc_dup_m.returncode, ng.EXIT_USAGE_OR_DATA)
+        self.assertEqual(
+            json.loads(proc_dup_m.stdout)["issues"][0]["code"], "MANIFEST_INVALID_JSON"
+        )
+
+        bad_policy = self.root / "dup-policy.json"
+        write_file(bad_policy, '{"version": 1, "mode": "adr", "mode": "lifecycle"}\n')
+        (adr_ok / "archive-seals.json").unlink()
+        proc_dup_p = run_cli(
+            "--root", str(self.root), "--notes-dir", "docs/decisions",
+            "--policy", str(bad_policy), "--format", "json",
+        )
+        self.assertEqual(proc_dup_p.returncode, ng.EXIT_USAGE_OR_DATA)
+        self.assertEqual(
+            json.loads(proc_dup_p.stdout)["issues"][0]["code"], "POLICY_INVALID_JSON"
+        )
+
+    # T38: Invalid --base wording, explicit --policy, and monorepo --repo-subdir tamper negative test
+    def test_38_invalid_base_output_policy_and_monorepo_subpackage_tamper(self) -> None:
+        init_git_repo(self.root)
+        notes = self.root / "packages/core/.agents/notes"
+        archived = write_file(
+            notes / "archived/architecture/2026-03-01-core.md",
+            make_lifecycle_note("核心子包决策", archived_date="2026-03-05"),
+        )
+        self.assertEqual(
+            run_cli(
+                "--root", str(self.root / "packages/core"), "--seal"
+            ).returncode,
+            ng.EXIT_OK,
+        )
+        base_sha = git_commit_all(self.root, "seal subpackage")
+
+        # Invalid --base must NOT display "可信基线" in Markdown and must report base_status == "failed"
+        proc_bad_md = run_cli(
+            "--root", str(self.root / "packages/core"),
+            "--base", "NONEXISTENT_COMMIT_REF", "--format", "md",
+        )
+        self.assertEqual(proc_bad_md.returncode, ng.EXIT_GIT_ERROR)
+        self.assertNotIn("可信基线", proc_bad_md.stdout)
+        self.assertIn("解析失败", proc_bad_md.stdout)
+
+        proc_bad_json = run_cli(
+            "--root", str(self.root / "packages/core"),
+            "--base", "NONEXISTENT_COMMIT_REF", "--format", "json",
+        )
+        self.assertEqual(proc_bad_json.returncode, ng.EXIT_GIT_ERROR)
+        bad_j = json.loads(proc_bad_json.stdout)
+        self.assertIsNone(bad_j["base_commit"])
+        self.assertEqual(bad_j["base_status"], "failed")
+
+        # Valid --base reports resolved baseline manifest details
+        proc_ok = run_cli(
+            "--root", str(self.root / "packages/core"),
+            "--base", base_sha, "--format", "json",
+        )
+        self.assertEqual(proc_ok.returncode, ng.EXIT_OK, proc_ok.stdout + proc_ok.stderr)
+        ok_j = json.loads(proc_ok.stdout)
+        self.assertEqual(ok_j["base_status"], "resolved")
+        self.assertTrue(ok_j["baseline_manifest_found"])
+        self.assertEqual(ok_j["baseline_entries_count"], 1)
+
+        # Monorepo snapshot tamper test: rewriting BOTH file & manifest under --repo-subdir -> exit 4
+        snap = self.root / "pkg-snap"
+        shutil.copytree(self.root / "packages/core/.agents", snap / ".agents")
+        tampered = snap / ".agents/notes/archived/architecture/2026-03-01-core.md"
+        tampered.write_text(
+            make_lifecycle_note("核心子包被暗改", archived_date="2026-03-05"),
+            encoding="utf-8",
+        )
+        write_file(
+            snap / ".agents/notes/archive-seals.json",
+            json.dumps(
+                {
+                    "version": 1,
+                    "files": {
+                        "archived/architecture/2026-03-01-core.md": ng.compute_sha256(tampered)
+                    },
+                },
+                sort_keys=True,
+                indent=2,
+            )
+            + "\n",
+        )
+        proc_sub_tamper = run_cli(
+            "--root", str(snap),
+            "--repo", str(self.root),
+            "--repo-subdir", "packages/core",
+            "--base", base_sha,
+            "--format", "json",
+        )
+        self.assertEqual(proc_sub_tamper.returncode, ng.EXIT_TAMPER_OR_SYMLINK)
+        self.assertEqual(
+            json.loads(proc_sub_tamper.stdout)["issues"][0]["code"],
+            "TAMPER_BASE_MODIFIED",
+        )
+
+        # Explicit --policy override works and invalid schema fails with exit 2
+        custom_policy = self.root / "trusted-policy.json"
+        write_file(
+            custom_policy,
+            json.dumps(
+                {
+                    "version": 1,
+                    "mode": "lifecycle",
+                    "classes": ["architecture"],
+                    "title_prefixes": ["# Agent Note: "],
+                }
+            )
+            + "\n",
+        )
+        proc_pol_ok = run_cli(
+            "--root", str(self.root / "packages/core"),
+            "--policy", str(custom_policy),
+            "--format", "json",
+        )
+        self.assertEqual(proc_pol_ok.returncode, ng.EXIT_OK, proc_pol_ok.stdout + proc_pol_ok.stderr)
+        self.assertEqual(json.loads(proc_pol_ok.stdout)["classes"], ["architecture"])
+
+        bad_schema_policy = self.root / "bad-schema-policy.json"
+        write_file(bad_schema_policy, json.dumps({"version": 1, "unknown_key": 123}))
+        proc_pol_bad = run_cli(
+            "--root", str(self.root / "packages/core"),
+            "--policy", str(bad_schema_policy),
+            "--format", "json",
+        )
+        self.assertEqual(proc_pol_bad.returncode, ng.EXIT_USAGE_OR_DATA)
+        self.assertEqual(
+            json.loads(proc_pol_bad.stdout)["issues"][0]["code"], "POLICY_SCHEMA_ERROR"
+        )
+        # Keep unused variable warning away
+        self.assertTrue(archived.is_file())
+
+    # T39: --expect-unsealed authorization scope gate, binary attachment & non-seal mtime invariance
+    def test_39_seal_scope_expect_unsealed_and_readonly_mtime_invariance(self) -> None:
+        notes = self.root / ".agents/notes"
+        approved = "archived/architecture/2026-04-01-approved.md"
+        stray = "archived/architecture/stray-unapproved.csv"
+        bin_att = "archived/architecture/2026-04-01-approved-assets/chart.png"
+
+        write_file(
+            notes / approved,
+            make_lifecycle_note("已批准归档", archived_date="2026-04-10"),
+        )
+        write_file(notes / stray, "col\n1\n")
+        write_file(notes / bin_att, b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\xff\xfe")
+
+        # 1. Read-only run MUST report complete pending list & preserve exact mtime_ns + bytes
+        before_snap = snapshot_tree(self.root)
+        proc_ro_md = run_cli("--root", str(self.root), "--format", "md")
+        self.assertEqual(proc_ro_md.returncode, ng.EXIT_VALIDATION)
+        self.assertIn("完整待封存清单", proc_ro_md.stdout)
+        self.assertIn(approved, proc_ro_md.stdout)
+        self.assertIn(stray, proc_ro_md.stdout)
+        self.assertIn(bin_att, proc_ro_md.stdout)
+        self.assertEqual(snapshot_tree(self.root), before_snap)
+
+        proc_ro_json = run_cli("--root", str(self.root), "--format", "json")
+        self.assertEqual(proc_ro_json.returncode, ng.EXIT_VALIDATION)
+        self.assertEqual(
+            json.loads(proc_ro_json.stdout)["unsealed_files"],
+            sorted([approved, stray, bin_att]),
+        )
+        self.assertEqual(snapshot_tree(self.root), before_snap)
+
+        # 2. --seal with --expect-unsealed blocks when stray unapproved file is present (0 disk writes)
+        proc_mismatch = run_cli(
+            "--root", str(self.root),
+            "--expect-unsealed", approved,
+            "--expect-unsealed", bin_att,
+            "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_mismatch.returncode, ng.EXIT_VALIDATION)
+        mm_data = json.loads(proc_mismatch.stdout)
+        self.assertFalse(mm_data["sealed_written"])
+        self.assertIn("SEAL_SCOPE_MISMATCH", {i["code"] for i in mm_data["issues"]})
+        self.assertEqual(snapshot_tree(self.root), before_snap)
+
+        # 3. Remove stray file -> exact match seals cleanly (including binary .png attachment)
+        (notes / stray).unlink()
+        proc_seal = run_cli(
+            "--root", str(self.root),
+            "--expect-unsealed", approved,
+            "--expect-unsealed", bin_att,
+            "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_seal.returncode, ng.EXIT_OK, proc_seal.stdout + proc_seal.stderr)
+        s_data = json.loads(proc_seal.stdout)
+        self.assertTrue(s_data["sealed_written"])
+        self.assertEqual(s_data["newly_sealed_files"], sorted([approved, bin_att]))
+
+        # 4. Repeat --seal is idempotent (sealed_written == False) & read-only preserves mtime_ns
+        after_seal_snap = snapshot_tree(self.root)
+        proc_repeat = run_cli("--root", str(self.root), "--seal", "--format", "json")
+        self.assertEqual(proc_repeat.returncode, ng.EXIT_OK)
+        self.assertFalse(json.loads(proc_repeat.stdout)["sealed_written"])
+        self.assertEqual(snapshot_tree(self.root), after_seal_snap)
+
+        proc_recheck = run_cli("--root", str(self.root), "--format", "json")
+        self.assertEqual(proc_recheck.returncode, ng.EXIT_OK)
+        self.assertEqual(snapshot_tree(self.root), after_seal_snap)
+
+    # T43: G3 regression — empty code fences & pure HTML comments rejected in both modes;
+    # non-empty code blocks allowed; post-seal re-check without --seal/--expect-unsealed passes.
+    def test_43_empty_fence_and_comment_only_body_blocked_both_modes(self) -> None:
+        # 1. Exact G3 ADR sample: empty tilde fence + whitespace-only backtick fence + active empty fence
+        adr_dir = self.root / "docs/adr"
+        write_file(
+            adr_dir / "archived/0001-reader.md",
+            "# Reader\n\nArchived: 2026-01-02\nStatus: implemented\n~~~\n~~~\n",
+        )
+        proc_adr_tilde = run_cli(
+            "--root", str(self.root),
+            "--mode", "adr", "--notes-dir", "docs/adr",
+            "--expect-unsealed", "archived/0001-reader.md",
+            "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_adr_tilde.returncode, ng.EXIT_VALIDATION)
+        adr_tilde_data = json.loads(proc_adr_tilde.stdout)
+        self.assertFalse(adr_tilde_data["sealed_written"])
+        self.assertIn("NOTE_EMPTY_BODY", {i["code"] for i in adr_tilde_data["issues"]})
+        self.assertFalse((adr_dir / "archive-seals.json").exists())
+
+        write_file(
+            adr_dir / "archived/0002-ws-fence.md",
+            "# WS Fence\n\nArchived: 2026-01-02\nStatus: implemented\n```md\n   \n```\n",
+        )
+        write_file(
+            adr_dir / "0003-active-empty-fence.md",
+            "# Active Empty Fence\n\nStatus: accepted\n\n```\n```\n",
+        )
+        proc_adr_multi = run_cli(
+            "--root", str(self.root),
+            "--mode", "adr", "--notes-dir", "docs/adr",
+            "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_adr_multi.returncode, ng.EXIT_VALIDATION)
+        adr_by_path: dict[str, set[str]] = {}
+        for item in json.loads(proc_adr_multi.stdout)["issues"]:
+            adr_by_path.setdefault(item["path"] or "", set()).add(item["code"])
+        self.assertIn("NOTE_EMPTY_BODY", adr_by_path["archived/0002-ws-fence.md"])
+        self.assertIn("NOTE_EMPTY_BODY", adr_by_path["0003-active-empty-fence.md"])
+        self.assertFalse((adr_dir / "archive-seals.json").exists())
+
+        # 2. Exact G3 lifecycle sample: pure HTML comment & empty fence in archived and active notes
+        lc_dir = self.root / ".agents/notes"
+        write_file(
+            lc_dir / "archived/architecture/2026-01-01-reader.md",
+            "# Agent Note: Reader\n\nStatus: implemented\nArchived: 2026-02-01\n<!-- todo -->",
+        )
+        proc_lc_comment = run_cli(
+            "--root", str(self.root),
+            "--mode", "lifecycle", "--notes-dir", ".agents/notes",
+            "--expect-unsealed", "archived/architecture/2026-01-01-reader.md",
+            "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_lc_comment.returncode, ng.EXIT_VALIDATION)
+        lc_comment_data = json.loads(proc_lc_comment.stdout)
+        self.assertFalse(lc_comment_data["sealed_written"])
+        self.assertIn("NOTE_EMPTY_BODY", {i["code"] for i in lc_comment_data["issues"]})
+        self.assertFalse((lc_dir / "archive-seals.json").exists())
+
+        write_file(
+            lc_dir / "archived/architecture/2026-01-02-empty-fence.md",
+            "# Agent Note: Empty Fence\n\nStatus: implemented\nArchived: 2026-02-01\n~~~\n~~~\n",
+        )
+        write_file(
+            lc_dir / "proposed/architecture/2026-01-03-comment-only.md",
+            "# Agent Note: Active Comment Only\n\nStatus: proposed\n\n<!-- draft only -->\n",
+        )
+        proc_lc_multi = run_cli(
+            "--root", str(self.root),
+            "--mode", "lifecycle", "--notes-dir", ".agents/notes",
+            "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_lc_multi.returncode, ng.EXIT_VALIDATION)
+        lc_by_path: dict[str, set[str]] = {}
+        for item in json.loads(proc_lc_multi.stdout)["issues"]:
+            lc_by_path.setdefault(item["path"] or "", set()).add(item["code"])
+        self.assertIn("NOTE_EMPTY_BODY", lc_by_path["archived/architecture/2026-01-02-empty-fence.md"])
+        self.assertIn("NOTE_EMPTY_BODY", lc_by_path["proposed/architecture/2026-01-03-comment-only.md"])
+        self.assertFalse((lc_dir / "archive-seals.json").exists())
+
+        # 3. Positive control: non-empty code fence IS valid substantive body in both modes,
+        # and post-seal re-check succeeds only when BOTH --seal and --expect-unsealed are removed.
+        ok_adr = self.root / "decisions"
+        write_file(
+            ok_adr / "archived/0001-code-only.md",
+            "# Code Block Rationale\n\nStatus: implemented\nArchived: 2026-04-01\n\n```sql\nSELECT 1;\n```\n",
+        )
+        proc_ok_seal = run_cli(
+            "--root", str(self.root),
+            "--mode", "adr", "--notes-dir", "decisions",
+            "--expect-unsealed", "archived/0001-code-only.md",
+            "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_ok_seal.returncode, ng.EXIT_OK, proc_ok_seal.stdout + proc_ok_seal.stderr)
+        self.assertTrue(json.loads(proc_ok_seal.stdout)["sealed_written"])
+
+        # Re-check keeping stale --expect-unsealed fails with SEAL_SCOPE_MISMATCH
+        proc_stale_expect = run_cli(
+            "--root", str(self.root),
+            "--mode", "adr", "--notes-dir", "decisions",
+            "--expect-unsealed", "archived/0001-code-only.md",
+            "--format", "json",
+        )
+        self.assertEqual(proc_stale_expect.returncode, ng.EXIT_VALIDATION)
+        self.assertIn(
+            "SEAL_SCOPE_MISMATCH",
+            {i["code"] for i in json.loads(proc_stale_expect.stdout)["issues"]},
+        )
+
+        # Re-check removing BOTH --seal and --expect-unsealed passes cleanly (unsealed=0, newly_sealed=0)
+        proc_clean_recheck = run_cli(
+            "--root", str(self.root),
+            "--mode", "adr", "--notes-dir", "decisions",
+            "--format", "json",
+        )
+        self.assertEqual(proc_clean_recheck.returncode, ng.EXIT_OK, proc_clean_recheck.stdout + proc_clean_recheck.stderr)
+        recheck_data = json.loads(proc_clean_recheck.stdout)
+        self.assertEqual(recheck_data["counts"]["unsealed"], 0)
+        self.assertEqual(recheck_data["counts"]["newly_sealed"], 0)
+
+        ok_lc = self.root / "custom-lc"
+        write_file(
+            ok_lc / "archived/architecture/2026-04-01-code.md",
+            "# Agent Note: Code Body\n\nStatus: implemented\nArchived: 2026-04-05\n```sh\necho ok\n```\n",
+        )
+        proc_lc_code = run_cli(
+            "--root", str(self.root),
+            "--mode", "lifecycle", "--notes-dir", "custom-lc",
+            "--expect-unsealed", "archived/architecture/2026-04-01-code.md",
+            "--seal", "--format", "json",
+        )
+        self.assertEqual(proc_lc_code.returncode, ng.EXIT_OK, proc_lc_code.stdout + proc_lc_code.stderr)
+
 
 # ---------------------------------------------------------------------------
 # Standalone skill package self-integrity suite (zero ../ & zero orphans)
@@ -1463,6 +1908,7 @@ class TestSkillPackageIntegrity(unittest.TestCase):
             "references/admission-and-tiers.md",
             "references/lifecycle-and-archiving.md",
             "references/glossary-and-notation.md",
+            "references/cases.md",
             "references/sources.md",
             "assets/adr-minimal.md",
             "assets/note-proposed.md",
@@ -1470,6 +1916,7 @@ class TestSkillPackageIntegrity(unittest.TestCase):
             "assets/archived-agents.md",
             "assets/glossary-minimal.md",
             "scripts/notes_guard.py",
+            "tests/routing.md",
         ]
         for rel in required_files:
             p = SKILL_DIR / rel
@@ -1537,7 +1984,14 @@ class TestSkillPackageIntegrity(unittest.TestCase):
                     f"Orphan file not linked from SKILL.md: {f.relative_to(SKILL_DIR)}",
                 )
 
-        # Verify zero link cycles across markdown files
+        # Verify zero link cycles across markdown files and zero inter-links among references/
+        for ref_file in (SKILL_DIR / "references").glob("*.md"):
+            self.assertEqual(
+                graph.get(ref_file.resolve(), set()),
+                set(),
+                f"Reference file must not have local relative links (strict 1-hop DAG): {ref_file.name}",
+            )
+
         visiting: set[Path] = set()
         visited: set[Path] = set()
 
@@ -1563,12 +2017,181 @@ class TestSkillPackageIntegrity(unittest.TestCase):
             SKILL_DIR / "agents/openai.yaml",
             SKILL_DIR / "LICENSE",
             SKILL_DIR / "NOTICE",
+            SKILL_DIR / "tests/routing.md",
         ):
             self.assertNotRegex(
                 extra.read_text(encoding="utf-8"),
                 r"/Users/[A-Za-z0-9._-]+|C:\\Users\\",
                 f"Private personal path found in {extra.relative_to(SKILL_DIR)}",
             )
+
+    def test_40_source_catalog_integrity(self) -> None:
+        sources_path = SKILL_DIR / "references/sources.md"
+        sources_text = sources_path.read_text(encoding="utf-8")
+        self.assertIn("# 来源与许可目录", sources_text)
+        self.assertRegex(sources_text, r"202\d-\d{2}-\d{2}")
+        self.assertIn("`LICENSE`", sources_text)
+        self.assertIn("`NOTICE`", sources_text)
+        self.assertNotIn("../", sources_text)
+
+        # Verify strict sequential SRC-001..SRC-NNN definition lines with no gaps or duplicates
+        src_line_re = re.compile(r"^- `SRC-(\d{3})` .+ — .+?｜.+$")
+        defined_nums: list[int] = []
+        entry_urls: list[str] = []
+        for line in sources_text.splitlines():
+            if line.startswith("- `SRC-"):
+                m = src_line_re.match(line)
+                self.assertIsNotNone(m, f"Malformed SRC catalog line: {line}")
+                self.assertNotRegex(
+                    line,
+                    r"\bGPL\b|GPL-|CC-BY-NC",
+                    f"Formal SRC catalog must not include GPL or CC-BY-NC source: {line}",
+                )
+                defined_nums.append(int(m.group(1)))
+                entry_urls.extend(re.findall(r"\]\((https://[^)]+)\)", line))
+
+        self.assertGreaterEqual(len(defined_nums), 20, "Expected at least 20 verified sources")
+        self.assertEqual(
+            defined_nums,
+            list(range(1, len(defined_nums) + 1)),
+            f"SRC numbering must be strictly contiguous from SRC-001: {defined_nums}",
+        )
+        self.assertEqual(
+            len(entry_urls),
+            len(set(entry_urls)),
+            "Duplicate external URLs found across SRC entries",
+        )
+        self.assertIn("https://github.com/WncFht/agent-maintenance", sources_text)
+        self.assertIn("https://github.com/mattpocock/skills", sources_text)
+
+        # Verify SKILL.md links sources.md with Not-When and contains ZERO bare SRC-NNN citations
+        skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotRegex(skill_text, r"\bSRC-\d{3}\b")
+        sources_route_lines = [
+            ln for ln in skill_text.splitlines() if "./references/sources.md" in ln
+        ]
+        self.assertEqual(len(sources_route_lines), 1)
+        self.assertIn("常规决策", sources_route_lines[0])
+
+        # Verify every SRC-NNN referenced in other references/*.md exists in defined set
+        defined_ids = {f"SRC-{n:03d}" for n in defined_nums}
+        for ref_file in (SKILL_DIR / "references").glob("*.md"):
+            if ref_file.name == "sources.md":
+                continue
+            refs_used = set(re.findall(r"\bSRC-\d{3}\b", ref_file.read_text(encoding="utf-8")))
+            self.assertTrue(
+                refs_used.issubset(defined_ids),
+                f"Dangling SRC reference in {ref_file.name}: {refs_used - defined_ids}",
+            )
+
+    def test_41_skill_md_exit_codes_and_cli_flags_sync(self) -> None:
+        skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+        parser = ng.build_parser()
+        parser_flags = {
+            opt
+            for action in parser._actions
+            for opt in action.option_strings
+            if opt.startswith("--") and opt != "--help"
+        }
+        doc_flags = set(re.findall(r"--[a-z][a-z0-9-]*", skill_text))
+        # Ignore non-CLI git flags mentioned in prose (e.g. --untracked-files, --short)
+        non_guard_flags = {"--short", "--untracked-files"}
+        missing_in_doc = parser_flags - doc_flags
+        self.assertEqual(
+            missing_in_doc,
+            set(),
+            f"CLI flags implemented in notes_guard.py but missing in SKILL.md: {missing_in_doc}",
+        )
+        unknown_in_doc = (doc_flags - non_guard_flags) - parser_flags
+        self.assertEqual(
+            unknown_in_doc,
+            set(),
+            f"Unknown CLI flags mentioned in SKILL.md: {unknown_in_doc}",
+        )
+
+        # Verify all 5 exit codes & precedence are documented in SKILL.md
+        self.assertIn("4 > 3 > 2 > 1 > 0", skill_text)
+        for code in ("`0`", "`1`", "`2`", "`3`", "`4`"):
+            self.assertIn(code, skill_text, f"Exit code {code} missing from SKILL.md")
+
+        # Verify default CLI code block in SKILL.md is strictly read-only (no --seal) & uses -I -B
+        code_blocks = re.findall(r"```sh\n(.*?)```", skill_text, flags=re.DOTALL)
+        self.assertTrue(code_blocks, "Expected executable read-only sh block in SKILL.md")
+        for block in code_blocks:
+            self.assertNotIn("--seal", block, "Default SKILL.md code block must NOT include --seal")
+            self.assertIn("python3 -I -B", block)
+
+    def test_42_routing_cases_and_isolated_package_bootstrap(self) -> None:
+        routing_text = (SKILL_DIR / "tests/routing.md").read_text(encoding="utf-8")
+        self.assertNotIn("../", routing_text)
+        for tid in ("`T01`", "`T06`", "`T09`", "`T10`", "`T13`", "`B01`", "`B05`"):
+            self.assertIn(tid, routing_text, f"Missing routing case {tid} in tests/routing.md")
+
+        # Standalone copytree into an isolated directory with Chinese & spaces + external CWD
+        with tempfile.TemporaryDirectory() as tmp_str:
+            tmp_root = Path(tmp_str)
+            isolated_skill = tmp_root / "单独 安装" / "decision-memory"
+            shutil.copytree(
+                SKILL_DIR,
+                isolated_skill,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+            )
+            sample_repo = tmp_root / "sample-repo"
+            write_file(
+                sample_repo / "docs/adr/archived/0001-init.md",
+                "# 1. Init\n\nStatus: implemented\nArchived: 2026-04-01\n\nChosen for durability.\n",
+            )
+            isolated_script = isolated_skill / "scripts/notes_guard.py"
+            env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_root)}
+
+            proc_ro = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(isolated_script),
+                    "--root", str(sample_repo), "--mode", "auto", "--format", "json",
+                ],
+                cwd=tmp_root,
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc_ro.returncode, ng.EXIT_VALIDATION)
+            self.assertEqual(
+                json.loads(proc_ro.stdout)["unsealed_files"],
+                ["archived/0001-init.md"],
+            )
+
+            proc_seal = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(isolated_script),
+                    "--root", str(sample_repo), "--notes-dir", "docs/adr", "--mode", "adr",
+                    "--expect-unsealed", "archived/0001-init.md", "--seal", "--format", "json",
+                ],
+                cwd=tmp_root,
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc_seal.returncode, ng.EXIT_OK, proc_seal.stdout + proc_seal.stderr)
+            self.assertTrue(json.loads(proc_seal.stdout)["sealed_written"])
+
+            proc_verify = subprocess.run(
+                [
+                    sys.executable, "-I", "-B", str(isolated_script),
+                    "--root", str(sample_repo), "--notes-dir", "docs/adr", "--mode", "adr",
+                    "--format", "json",
+                ],
+                cwd=tmp_root,
+                env=env,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc_verify.returncode, ng.EXIT_OK, proc_verify.stdout + proc_verify.stderr)
 
 
 if __name__ == "__main__":

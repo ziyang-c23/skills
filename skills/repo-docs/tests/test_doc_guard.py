@@ -44,6 +44,8 @@ class GuardTests(unittest.TestCase):
             return proc.stdout + proc.stderr
         data = json.loads(proc.stdout)
         self.assertEqual(data["exit_code"], code)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["ok"], code == 0)
         return data
 
     def findings(self, *args, **kwargs):
@@ -231,3 +233,62 @@ class GuardTests(unittest.TestCase):
         rows = self.findings("residue", code=4)
         self.assertEqual([r["kind"] for r in rows], ["CREDENTIAL"] * 5)
         self.assertNotIn(fake, str(rows))
+
+    def test_bom_frontmatter_and_nfc(self):
+        self.put("x.md", "\ufeff---\r\nname: x\r\n---\r\n## Cafe\u0301\r\n## Café\r\n"
+                 "## 概述（第一版）【草案】、&amp;测试\n<a id='e\u0301'></a>\n"
+                 "[a](#café) [b](#cafe%CC%81-1) [c](#概述第一版草案测试) [d](#é)\n[bad](#name-x)")
+        self.assertEqual([(r["line"], r["kind"]) for r in self.findings("links", code=1)],
+                         [(9, "BROKEN_ANCHOR")])
+
+    def test_quote_fence_and_list_continuation(self):
+        self.put("x.md", "> ```\n> [code](ignore)\n> ```\n- text\n    [link](bad)\n"
+                 "      [code](ignore)\n\n> ~~~\n> [code](ignore)\n[link](bad)")
+        self.assertEqual([r["line"] for r in self.findings("links", code=1)], [5, 10])
+
+    def test_removed_directory_and_readme(self):
+        self.put("index.md", "[a](gone/#x)\n[b](gone/child.md)\n[c](gone2/)\n[d](gone)")
+        for old, lines in (("gone/", [1, 2, 4]), ("gone/README.md", [1])):
+            rows = self.findings("links", "--inbound", old, code=1)
+            self.assertEqual([r["line"] for r in rows if r["kind"] == "INBOUND"], lines)
+            self.assertEqual(sum(r["kind"] == "BROKEN_LINK" for r in rows), 4)
+
+    def test_budget_normalizes_before_overrides(self):
+        self.put("a.md", "abc")
+        self.put("doc-policy.json", '{"hard_limits":{"./a.md":1},"soft_limits":{"./*.md":1}}')
+        rows = self.findings("budget", "--hard", "a.md=1", "--hard", "./a.md=2", "--hard", "a.md=3",
+                             "--soft", "*.md=1", "--soft", "./*.md=2", "--soft", "*.md=3")
+        self.assertEqual([r["kind"] for r in rows], ["COUNT"])
+        self.put("doc-policy.json", '{"hard_limits":{"a.md":1,"./a.md":2}}')
+        self.findings("budget", code=2)
+
+    def test_zero_coverage(self):
+        self.put("x.py", "")
+        for command in ("links", "budget", "residue"):
+            result = self.run_cli(command, code=2)
+            self.assertEqual(result["scanned"], 0)
+            self.assertEqual(result["findings"][0]["kind"], "NO_FILES_SCANNED")
+            self.assertIn("NO_FILES_SCANNED", self.run_cli(command, fmt="text", code=2))
+        self.assertEqual(self.run_cli("residue", "--include-code")["scanned"], 1)
+
+    def test_json_errors_and_no_abbreviation(self):
+        for option in ("", "  ", str(self.parent / "private_missing")):
+            rows = self.findings("links", "--root", option, code=2)
+            self.assertEqual(rows[0]["kind"], "INVALID_ROOT")
+            self.assertNotIn("private_missing", str(rows))
+        self.put("x.md", "")
+        for command, flag in (("links", "--inb=x"), ("budget", "--har=x.md=2"),
+                              ("residue", "--include"), ("bad", "--format=json")):
+            rows = self.findings(command, flag, code=2)
+            self.assertEqual(rows[0]["kind"], "INVALID_ARGUMENTS")
+
+    def test_config_references_and_quoted_literals(self):
+        values = ["options.token", "cfg.token", '"options.token"', "other.value", "cfg.token.extra"]
+        self.put("x.py", "\n".join("token=" + value for value in values))
+        self.assertEqual([r["line"] for r in self.findings("residue", "--include-code", code=4)], [3, 4, 5])
+
+    def test_literal_quote_inside_fence_and_link_positions(self):
+        self.put("x.md", "```\n> [code](bad)\n```\n[a](z?private) [b](a)")
+        rows = self.findings("links", code=1)
+        self.assertEqual([(r["line"], r["link"]) for r in rows], [(4, 1), (4, 2)])
+        self.assertNotIn("private", str(rows))

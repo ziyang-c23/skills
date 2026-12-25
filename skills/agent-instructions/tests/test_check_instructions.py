@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -174,13 +175,24 @@ class TestYamlSubsetParser(unittest.TestCase):
             self.assertIn("FM-DESC-TOO-LONG", rids)
             self.assertEqual(rep.exit_code, checker.EXIT_VIOLATION)
 
-    def test_unclosed_frontmatter_and_standalone_agents_md(self) -> None:
+    def test_unclosed_frontmatter_fake_delimiter_and_standalone_agents_md(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             bad = _write(root / "SKILL.md", "---\nname: demo\n# no closing fence\n")
             rep_bad = checker.run_check(checker.CheckConfig(target=bad))
             self.assertEqual(rep_bad.exit_code, checker.EXIT_USAGE_OR_SYNTAX)
             self.assertTrue(any(f["rule_id"] == "FM-UNCLOSED" for f in rep_bad.findings))
+            self.assertFalse(any(f["rule_id"] == "FM-MISSING" for f in rep_bad.findings))
+
+            # Regression: fake delimiter '---oops' must emit FM-MISSING (Exit 1), not pass silently
+            fake_dir = _make_valid_skill(root, name="fake-delim")
+            _write(fake_dir / "SKILL.md", "---oops\nname: fake-delim\ndescription: x\n---\n\n# Body\n")
+            for target in (fake_dir, fake_dir / "SKILL.md"):
+                rep_fake = checker.run_check(checker.CheckConfig(target=target, strict=True))
+                rids = {f["rule_id"] for f in rep_fake.findings}
+                self.assertEqual(rep_fake.exit_code, checker.EXIT_VIOLATION)
+                self.assertIn("FM-MISSING", rids)
+                self.assertNotIn("FM-UNCLOSED", rids)
 
             good = _write(root / "AGENTS.md", "# Rules\n\nRun pytest before committing.\n")
             rep_good = checker.run_check(checker.CheckConfig(target=good))
@@ -271,6 +283,7 @@ class TestOpenAISyncAndEdgeCases(unittest.TestCase):
     def test_invocation_conflicts_both_directions_and_short_desc_calibration(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
+            # Direction 1: SKILL.md disables model invocation, openai.yaml omits policy (defaults true)
             s1 = _make_valid_skill(
                 root,
                 name="skill-a",
@@ -279,8 +292,30 @@ class TestOpenAISyncAndEdgeCases(unittest.TestCase):
             )
             rep1 = checker.run_check(checker.CheckConfig(target=s1))
             self.assertEqual(rep1.exit_code, checker.EXIT_VIOLATION)
-            self.assertTrue(any(f["rule_id"] == "OAI-INVOCATION-CONFLICT" for f in rep1.findings))
+            conf1 = [f for f in rep1.findings if f["rule_id"] == "OAI-INVOCATION-CONFLICT"]
+            self.assertEqual(len(conf1), 1)
+            self.assertIn("未经授权勿放开", conf1[0]["remediation"])
 
+            # Direction 2: SKILL.md omits disable-model-invocation, openai.yaml sets allow_implicit_invocation: false
+            s_rev = _make_valid_skill(
+                root,
+                name="skill-rev",
+                oai_yaml=(
+                    'interface:\n'
+                    '  display_name: "Rev"\n'
+                    '  short_description: "Manual only in openai yaml but open in SKILL"\n'
+                    '  default_prompt: "Use $skill-rev to run."\n'
+                    'policy:\n'
+                    '  allow_implicit_invocation: false\n'
+                ),
+            )
+            rep_rev = checker.run_check(checker.CheckConfig(target=s_rev))
+            self.assertEqual(rep_rev.exit_code, checker.EXIT_VIOLATION)
+            conf_rev = [f for f in rep_rev.findings if f["rule_id"] == "OAI-INVOCATION-CONFLICT"]
+            self.assertEqual(len(conf_rev), 1)
+            self.assertIn("未经授权勿放开", conf_rev[0]["remediation"])
+
+            # Short desc len + CJK-adjacent wrong $slug detection
             s2 = _make_valid_skill(
                 root,
                 name="skill-b",
@@ -288,7 +323,7 @@ class TestOpenAISyncAndEdgeCases(unittest.TestCase):
                     'interface:\n'
                     '  display_name: "B"\n'
                     f'  short_description: "{"a" * 65}"\n'
-                    '  default_prompt: "Use $old-name to inspect."\n'
+                    '  default_prompt: "请用 $old-name检查当前仓库。"\n'
                     'policy:\n'
                     '  allow_implicit_invocation: true\n'
                 ),
@@ -357,7 +392,9 @@ class TestMetricsLinksEncodingAndGraph(unittest.TestCase):
                 "[dup0](./references/guide.md#示例), "
                 "[dup1](./references/guide.md#示例-1), "
                 "[dup2](./references/guide.md#示例-2), "
-                "[nfc](./references/guide.md#café).\n"
+                "[nfc](./references/guide.md#café), "
+                "[amp](./references/guide.md#foo--bar), "
+                "[lt](./references/guide.md#a--b).\n"
             )
             sdir = _make_valid_skill(root, name="gfm-skill", body=body)
             _write(
@@ -367,7 +404,9 @@ class TestMetricsLinksEncodingAndGraph(unittest.TestCase):
                 "## 示例\n\nA。\n\n"
                 "## 示例-1\n\nB。\n\n"
                 "## 示例\n\nC。\n\n"
-                "## Cafe\u0301\n\nD。\n",
+                "## Cafe\u0301\n\nD。\n\n"
+                "## Foo &amp; Bar\n\nE。\n\n"
+                "## A &lt; B\n\nF。\n",
             )
             rep = checker.run_check(checker.CheckConfig(target=sdir, strict=True))
             self.assertEqual(rep.exit_code, checker.EXIT_PASS, rep.findings)
@@ -586,12 +625,215 @@ class TestSecurityBoundariesAndSanitization(unittest.TestCase):
             self.assertTrue({"security", "syntax", "error"}.issubset(sevs))
 
 
+class TestCliHardeningAndCoverageTransparency(unittest.TestCase):
+    def test_abbreviated_flags_rejected_exit_2(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            sdir = _make_valid_skill(Path(td), name="abbrev-skill")
+            proc = _run_cli([str(sdir), "--str", "--for", "json"])
+            self.assertEqual(proc.returncode, checker.EXIT_USAGE_OR_SYNTAX)
+
+    def test_help_exits_zero(self) -> None:
+        proc = _run_cli(["--help"])
+        self.assertEqual(proc.returncode, checker.EXIT_PASS)
+        self.assertIn("check_instructions.py", proc.stdout)
+
+    def test_json_output_valid_on_all_exit_2_errors_and_sanitizes_invalid_args(self) -> None:
+        priv_user = "cli_secret_user_xyz"
+        priv_path = f"/Users/{priv_user}/private/repo"
+        fake_key = "sk-proj-" + ("XyZ9" * 7)
+
+        cases = [
+            (["--mode", priv_path, "--format", "json"], "CLI-ARGUMENT-ERROR"),
+            (["--max-lines", priv_path, "--format=json"], "CLI-ARGUMENT-ERROR"),
+            ([f"--unknown={fake_key}", "--format", "json"], "CLI-ARGUMENT-ERROR"),
+            ([priv_path, "--format", "json"], "TARGET-NOT-FOUND"),
+            (["--format", "json"], "CLI-ERROR"),
+        ]
+        for argv, expected_code in cases:
+            proc = _run_cli(argv)
+            self.assertEqual(proc.returncode, checker.EXIT_USAGE_OR_SYNTAX, argv)
+            self.assertNotIn(priv_user, proc.stdout, argv)
+            self.assertNotIn(priv_user, proc.stderr, argv)
+            self.assertNotIn(fake_key, proc.stdout, argv)
+            self.assertNotIn(fake_key, proc.stderr, argv)
+            payload = json.loads(proc.stdout)
+            self.assertEqual(payload["exit_code"], checker.EXIT_USAGE_OR_SYNTAX)
+            self.assertEqual(payload["status"], "FAIL")
+            self.assertEqual(payload["error"]["code"], expected_code)
+
+        # TARGET-EMPTY + --ignore-rule SEC-* in JSON mode
+        with tempfile.TemporaryDirectory() as td:
+            empty_dir = Path(td) / "empty-dir"
+            empty_dir.mkdir()
+            proc_empty = _run_cli([str(empty_dir), "--format", "json"])
+            self.assertEqual(proc_empty.returncode, checker.EXIT_USAGE_OR_SYNTAX)
+            p_empty = json.loads(proc_empty.stdout)
+            self.assertEqual(p_empty["error"]["code"], "TARGET-EMPTY")
+
+            sdir = _make_valid_skill(Path(td), name="sec-ignore-skill")
+            proc_sec = _run_cli([str(sdir), "--ignore-rule", "SEC-SECRET-KEY", "--format", "json"])
+            self.assertEqual(proc_sec.returncode, checker.EXIT_USAGE_OR_SYNTAX)
+            p_sec = json.loads(proc_sec.stdout)
+            self.assertEqual(p_sec["error"]["code"], "CLI-FORBIDDEN-IGNORE")
+
+    def test_ignored_rules_and_single_file_coverage_explicit_in_output(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            sdir = _make_valid_skill(Path(td), name="cov-skill")
+            # 1. Ignored rule explicitly disclosed in JSON and Markdown
+            proc_ign_md = _run_cli(
+                [str(sdir), "--max-lines", "1", "--ignore-rule", "SIZE-BUDGET-LINES", "--format", "md"]
+            )
+            self.assertEqual(proc_ign_md.returncode, checker.EXIT_PASS)
+            self.assertIn("已忽略规则", proc_ign_md.stdout)
+            self.assertIn("SIZE-BUDGET-LINES", proc_ign_md.stdout)
+
+            proc_ign_json = _run_cli(
+                [str(sdir), "--max-lines", "1", "--ignore-rule", "SIZE-BUDGET-LINES", "--format", "json"]
+            )
+            self.assertEqual(proc_ign_json.returncode, checker.EXIT_PASS)
+            p_ign = json.loads(proc_ign_json.stdout)
+            self.assertEqual(p_ign["summary"]["ignored_rules"], ["SIZE-BUDGET-LINES"])
+
+            # 2. Single-file SKILL.md explicitly discloses package graph not verified
+            proc_file_md = _run_cli([str(sdir / "SKILL.md"), "--format", "md"])
+            self.assertEqual(proc_file_md.returncode, checker.EXIT_PASS)
+            self.assertIn("单文件模式", proc_file_md.stdout)
+            self.assertIn("未验证技能包导航图与孤立文件", proc_file_md.stdout)
+
+            proc_file_json = _run_cli([str(sdir / "SKILL.md"), "--format", "json"])
+            self.assertEqual(proc_file_json.returncode, checker.EXIT_PASS)
+            p_file = json.loads(proc_file_json.stdout)
+            self.assertEqual(p_file["mode"], "file")
+            self.assertIn("单文件模式", p_file["summary"].get("coverage_note", ""))
+
+
+class TestSourcesCatalogValidation(unittest.TestCase):
+    def _make_skill_with_sources(
+        self,
+        root: Path,
+        name: str,
+        sources_md: str,
+        guide_md: str | None = None,
+    ) -> Path:
+        body = (
+            "# Sample Skill\n\n"
+            "See [guide](./references/guide.md#usage) and [sources](./references/sources.md).\n"
+        )
+        sdir = _make_valid_skill(root, name=name, body=body)
+        _write(sdir / "references" / "sources.md", sources_md)
+        if guide_md is not None:
+            _write(sdir / "references" / "guide.md", guide_md)
+        return sdir
+
+    def test_valid_sequential_sources_and_sibling_ref_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            sdir = self._make_skill_with_sources(
+                Path(td),
+                "src-ok",
+                "# 权威来源\n\n"
+                "- SRC-001 [Spec A](https://example.invalid/a) — MIT｜用途 A。\n"
+                "- SRC-002 [Spec B](https://example.invalid/b) — CC BY 4.0｜用途 B。\n\n"
+                "```md\n- SRC-999 [Ignored In Fence](https://example.invalid/z)\n```\n"
+                "<!-- - SRC-888 [Ignored Comment](https://example.invalid/c) -->\n",
+                guide_md="# Guide\n\n## Usage\n\nBased on `SRC-001` and `SRC-002`.\n",
+            )
+            rep = checker.run_check(checker.CheckConfig(target=sdir, strict=True))
+            self.assertEqual(rep.exit_code, checker.EXIT_PASS, rep.findings)
+
+    def test_sources_sequence_gap_duplicate_format_empty_and_url_dup(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 1. Gap: SRC-001 -> SRC-003
+            s_gap = self._make_skill_with_sources(
+                root,
+                "src-gap",
+                "# 权威来源\n\n"
+                "- SRC-001 [A](https://example.invalid/1) — MIT｜A。\n"
+                "- SRC-003 [C](https://example.invalid/3) — MIT｜C。\n",
+            )
+            rep_gap = checker.run_check(checker.CheckConfig(target=s_gap))
+            self.assertEqual(rep_gap.exit_code, checker.EXIT_VIOLATION)
+            self.assertTrue(any(f["rule_id"] == "SRC-SEQUENCE" for f in rep_gap.findings))
+
+            # 2. Duplicate ID + duplicate URL
+            s_dup = self._make_skill_with_sources(
+                root,
+                "src-dup",
+                "# 权威来源\n\n"
+                "- SRC-001 [A](https://example.invalid/same) — MIT｜A。\n"
+                "- SRC-001 [B](https://example.invalid/same) — MIT｜B。\n",
+            )
+            rep_dup = checker.run_check(checker.CheckConfig(target=s_dup, strict=True))
+            rids_dup = {f["rule_id"] for f in rep_dup.findings}
+            self.assertEqual(rep_dup.exit_code, checker.EXIT_VIOLATION)
+            self.assertIn("SRC-DUPLICATE", rids_dup)
+            self.assertIn("SRC-URL-DUPLICATE", rids_dup)
+
+            # 3. Malformed ID (SRC-000, SRC-1)
+            s_fmt = self._make_skill_with_sources(
+                root,
+                "src-fmt",
+                "# 权威来源\n\n"
+                "- SRC-000 [Zero](https://example.invalid/0) — MIT｜0。\n"
+                "- SRC-1 [One](https://example.invalid/1) — MIT｜1。\n",
+            )
+            rep_fmt = checker.run_check(checker.CheckConfig(target=s_fmt))
+            self.assertEqual(rep_fmt.exit_code, checker.EXIT_VIOLATION)
+            self.assertTrue(any(f["rule_id"] == "SRC-ID-FORMAT" for f in rep_fmt.findings))
+
+            # 4. Empty sources.md
+            s_empty = self._make_skill_with_sources(root, "src-empty", "# 权威来源\n\n暂无。\n")
+            rep_empty = checker.run_check(checker.CheckConfig(target=s_empty))
+            self.assertEqual(rep_empty.exit_code, checker.EXIT_VIOLATION)
+            self.assertTrue(any(f["rule_id"] == "SRC-EMPTY" for f in rep_empty.findings))
+
+    def test_sources_forbids_parent_and_local_links_and_dangling_refs(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 1. ../LICENSE link inside sources.md must fail SRC-PARENT-LINK
+            s_parent = self._make_skill_with_sources(
+                root,
+                "src-parent",
+                "# 权威来源\n\n见 [许可](../LICENSE)。\n\n"
+                "- SRC-001 [A](https://example.invalid/1) — MIT｜A。\n",
+            )
+            _write(s_parent / "LICENSE", "MIT License\n")
+            rep_p = checker.run_check(checker.CheckConfig(target=s_parent))
+            self.assertEqual(rep_p.exit_code, checker.EXIT_VIOLATION)
+            self.assertTrue(any(f["rule_id"] == "SRC-PARENT-LINK" for f in rep_p.findings))
+
+            # 2. Local sibling link ./guide.md inside sources.md must fail SRC-LOCAL-LINK
+            s_local = self._make_skill_with_sources(
+                root,
+                "src-local",
+                "# 权威来源\n\n见 [指南](./guide.md#usage)。\n\n"
+                "- SRC-001 [A](https://example.invalid/1) — MIT｜A。\n",
+            )
+            rep_l = checker.run_check(checker.CheckConfig(target=s_local))
+            self.assertEqual(rep_l.exit_code, checker.EXIT_VIOLATION)
+            self.assertTrue(any(f["rule_id"] == "SRC-LOCAL-LINK" for f in rep_l.findings))
+
+            # 3. Dangling SRC-999 reference in sibling references/guide.md
+            s_dang = self._make_skill_with_sources(
+                root,
+                "src-dangling",
+                "# 权威来源\n\n- SRC-001 [A](https://example.invalid/1) — MIT｜A。\n",
+                guide_md="# Guide\n\n## Usage\n\nSee `SRC-001` and unknown `SRC-999`.\n",
+            )
+            rep_d = checker.run_check(checker.CheckConfig(target=s_dang))
+            self.assertEqual(rep_d.exit_code, checker.EXIT_VIOLATION)
+            self.assertTrue(any(f["rule_id"] == "SRC-DANGLING-REF" for f in rep_d.findings))
+
+
 class TestSelfDogfoodingAndContractSync(unittest.TestCase):
     def test_skill_md_structure_and_zero_cross_skill_relpaths(self) -> None:
         skill_md = SKILL_DIR / "SKILL.md"
         text = skill_md.read_text(encoding="utf-8")
         lines = text.splitlines()
-        self.assertLessEqual(len(lines), 130, f"SKILL.md exceeds compact target ceiling: {len(lines)} lines")
+        self.assertGreaterEqual(len(lines), 85, f"SKILL.md unexpectedly short: {len(lines)} lines")
+        self.assertLessEqual(len(lines), 105, f"SKILL.md exceeds compact target ceiling: {len(lines)} lines")
+        # SKILL.md should not embed bare SRC-NNN citations (those live in references/)
+        self.assertIsNone(re.search(r"\bSRC-\d{3}\b", text), "SKILL.md should not contain bare SRC-NNN")
 
         # Verify key structural sections: 4 auth states & 4 paths A-D
         for token in ("Audit", "Draft", "Edit", "Activate", "### A ·", "### B ·", "### C ·", "### D ·"):
@@ -610,6 +852,52 @@ class TestSelfDogfoodingAndContractSync(unittest.TestCase):
                     f"Unexpected '..' link in {md_path.name}: {lk['target']}",
                 )
 
+    def test_source_catalog_cases_routing_license_notice_and_openai_yaml(self) -> None:
+        # 1. references/sources.md: 30 sequential SRC-001..SRC-030, snapshot date, LICENSE/NOTICE text
+        sources_path = SKILL_DIR / "references" / "sources.md"
+        self.assertTrue(sources_path.is_file())
+        sources_text = sources_path.read_text(encoding="utf-8")
+        self.assertIn("2026-12-25", sources_text)
+        self.assertIn("`LICENSE`", sources_text)
+        self.assertIn("`NOTICE`", sources_text)
+        self.assertNotIn("../", sources_text)
+        src_ids = re.findall(r"^- (SRC-\d{3})\b", sources_text, flags=re.MULTILINE)
+        self.assertEqual(src_ids, [f"SRC-{i:03d}" for i in range(1, 31)])
+
+        # 2. references/cases.md: exists, zero ../, zero bare relative links
+        cases_path = SKILL_DIR / "references" / "cases.md"
+        self.assertTrue(cases_path.is_file())
+        cases_text = cases_path.read_text(encoding="utf-8")
+        self.assertNotIn("../", cases_text)
+        self.assertIn("案例 1", cases_text)
+        self.assertIn("案例 4", cases_text)
+
+        # 3. tests/routing.md: exists, has T01..T12 and B01..B05
+        routing_path = SKILL_DIR / "tests" / "routing.md"
+        self.assertTrue(routing_path.is_file())
+        routing_text = routing_path.read_text(encoding="utf-8")
+        for marker in ("`T01`", "`T11`", "`T12`", "`B01`", "`B05`"):
+            self.assertIn(marker, routing_text)
+
+        # 4. LICENSE & NOTICE integrity (no dangling local commit SHA, points to references/sources.md)
+        lic_text = (SKILL_DIR / "LICENSE").read_text(encoding="utf-8")
+        notice_text = (SKILL_DIR / "NOTICE").read_text(encoding="utf-8")
+        self.assertIn("MIT License", lic_text)
+        self.assertIn("ziyang-c23", lic_text)
+        self.assertIn("references/sources.md", notice_text)
+        self.assertNotIn("9aceb4a", notice_text)
+
+        # 5. agents/openai.yaml series consistency
+        oai_text = (SKILL_DIR / "agents" / "openai.yaml").read_text(encoding="utf-8")
+        oai_data, _, oai_f = checker.parse_yaml_subset(oai_text, file="agents/openai.yaml")
+        self.assertEqual(oai_f, [])
+        self.assertIsInstance(oai_data, dict)
+        sd = oai_data["interface"]["short_description"]
+        self.assertGreaterEqual(len(sd), 25)
+        self.assertLessEqual(len(sd), 64)
+        self.assertIn("$agent-instructions", oai_data["interface"]["default_prompt"])
+        self.assertIs(oai_data["policy"]["allow_implicit_invocation"], True)
+
     def test_skill_md_exit_codes_and_cli_flags_sync(self) -> None:
         skill_text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         doc_codes = {
@@ -625,9 +913,12 @@ class TestSelfDogfoodingAndContractSync(unittest.TestCase):
         self.assertTrue(doc_flags)
         self.assertTrue(doc_flags.issubset(valid_flags), f"Unknown CLI flags: {doc_flags - valid_flags}")
 
-    def test_self_dogfooding_strict_pass_from_external_cwd(self) -> None:
+    def test_self_dogfooding_strict_pass_from_external_cwd_and_isolated_copy(self) -> None:
         with tempfile.TemporaryDirectory() as other_cwd:
-            proc_pos = _run_cli([str(SKILL_DIR), "--strict", "--format", "json"], cwd=Path(other_cwd))
+            proc_pos = _run_cli(
+                [str(SKILL_DIR), "--strict", "--require-openai-yaml", "--format", "json"],
+                cwd=Path(other_cwd),
+            )
             self.assertEqual(
                 proc_pos.returncode,
                 checker.EXIT_PASS,
@@ -648,6 +939,40 @@ class TestSelfDogfoodingAndContractSync(unittest.TestCase):
             proc_opt = _run_cli(["--path", str(SKILL_DIR), "--format", "md"], cwd=Path(other_cwd))
             self.assertEqual(proc_opt.returncode, checker.EXIT_PASS)
             self.assertIn("PASS · Exit 0", proc_opt.stdout)
+
+            # Isolated standalone copy into a directory containing spaces and CJK characters
+            iso_pkg = Path(other_cwd) / "单独 安装" / "agent-instructions"
+            shutil.copytree(
+                SKILL_DIR,
+                iso_pkg,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"),
+            )
+            iso_script = iso_pkg / "scripts" / "check_instructions.py"
+            proc_iso = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    "-B",
+                    str(iso_script),
+                    str(iso_pkg),
+                    "--strict",
+                    "--require-openai-yaml",
+                    "--format",
+                    "json",
+                ],
+                cwd=other_cwd,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                proc_iso.returncode,
+                checker.EXIT_PASS,
+                f"Isolated self-check failed:\nSTDOUT:\n{proc_iso.stdout}\nSTDERR:\n{proc_iso.stderr}",
+            )
+            iso_payload = json.loads(proc_iso.stdout)
+            self.assertEqual(iso_payload["status"], "PASS")
+            self.assertEqual(iso_payload["findings"], [])
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@
 
 ## 一、查重、更新、反转与取代裁决
 
-新建前先以机制名、别名、配置键、接口名和约束条件搜索全部**未封存**记录，跨分类、日期和状态核对候选正文与入链，对照实现、测试与当前文档区分现行承诺、待议方案与否决理由。
+新建前先以机制名、别名、配置键、接口名和约束条件搜索全部**未封存**记录，跨分类、日期和状态核对候选正文与入链，对照实现、测试与当前文档区分现行承诺、待议方案与否决理由（状态演进与不可变取代模型参见 `SRC-001`、`SRC-003`–`SRC-004`、`SRC-010`、`SRC-012`–`SRC-013`）。
 
 | 情形 | 处置动作 | 必守验收约束 |
 |---|---|---|
@@ -13,7 +13,7 @@
 | **部分取代** | 保持两份活跃并双向互链 | 写清各自接管与仍有效的边界；重叠约束只在一处维护；**不靠 git 历史保存仍有效理由** |
 | **完全取代** | 迁入独有内容并修复全部入链后，移除冗余活跃副本（或轻量 ADR 标 `superseded by ADR-NNNN`） | 新归属完整承接独有动机、真实备选、后果、验证与覆盖缺口；若冻结出链依赖旧路径，保留目标或稳定跳转，禁止回写冻结文件 |
 
-> **未实施的新提案不覆盖旧承诺**：后继记录处于 `proposed` 或“已批准未生效”期间，原生效决定在其适用范围内继续有效。若同一范围出现互斥决定且无法查清取代关系，列出冲突与待核依据，暂不宣布胜者。
+> **区分“已批准（`accepted`）”与“已落地生效（`implemented`）”**：后继记录处于 `proposed` 或“已批准但尚未完成切换验收”期间，**绝不覆盖仍在运行的旧承诺**。若当地 ADR 惯例用 `accepted` 表示“方向已拍板、尚未上线切换”，须在正文显式写清生效条件与切换范围，并保持旧 ADR 在当前运行范围内继续有效；仅在约定验收全部核实且新方案实际生效后，才将旧记录标为 `superseded`。若同一范围出现互斥决定且无法查清取代关系，列出冲突与待核依据，暂不宣布胜者。
 
 ## 二、实施转正（`proposed` → `implemented` / `accepted`）与内容外分
 
@@ -26,7 +26,7 @@
 
 ### 实施后正文重写与内容外分去向
 
-转正时必须将正文改写为现在时事实并删去过时实施计划，禁止只改目录或 `Status` 行。将非决策本体内容外分至仓库既有归属（先确认目标可达再清理过程流水；无权限修改目标文档时标明缺项，不虚报已同步）：
+转正时必须将正文改写为现在时事实并删去过时实施计划，禁止只改目录或 `Status` 行。将非决策本体内容外分至仓库既有归属（`SRC-001`、`SRC-009`、`SRC-014`；先确认目标可达再清理过程流水；无权限修改目标文档时标明缺项，不虚报已同步）：
 
 | 内容类型 | 实施后去向 | 决策记录中的保留方式 |
 |---|---|---|
@@ -46,7 +46,7 @@
 
 ### 拒绝记录与重审条件
 
-过时 `proposed` 转为 `rejected`（四态档同行写 `Status: rejected — YYYY-MM-DD <原因>`，例如 `Status: rejected — 2026-04-03 未解决部分失败返回语义`），**不直接封存**（ADR 档中的 `rejected` 记录同样禁止封存）。仅保留能阻止后来者重踩“看似合理但实证不可行”坑的记录，并明确写清**何种前提变化下值得重审**（若另选替代方案则链接后继，无后继写明“无后继”；无已知重审条件时明示待确认前提）。被拒方案从未生效，不得写成曾经执行过的规则。
+过时 `proposed` 转为 `rejected`（四态档同行写 `Status: rejected — YYYY-MM-DD <原因>`，例如 `Status: rejected — 2026-04-03 未解决部分失败返回语义`；脚本仅强制 `Status: rejected — <非空原因>`，既有历史件若缺日期明示待核，勿强改旧件），**不直接封存**（ADR 档中的 `rejected` 记录同样禁止封存；`SRC-010`）。仅保留能阻止后来者重踩“看似合理但实证不可行”坑的记录，并明确写清**何种前提变化下值得重审**（若另选替代方案则链接后继，无后继写明“无后继”；无已知重审条件时明示待确认前提）。被拒方案从未生效，不得写成曾经执行过的规则。
 
 ## 四、时空与效力写作规则
 
@@ -81,9 +81,22 @@
    git grep -n -I --untracked -F -e '2025-01-12-reader.md' -e '旧协议读取' -e 'ADR-0017' -- .
    ```
 2. **确认无剩余活跃责任**：逐项核对原理由、备选、否定保证、验证与缺口；仍有现行指导意义则留在活跃区。
-3. **迁移并记录归档日期**：`git mv` 移入 `archived/<class>/`（ADR 模式移入 `archived/` 或 `archived/<class>/`），保留首次提出日期、分类、文件名与正文，**仅**在 `Status: implemented` 下一行新增有效日历日期 `Archived: YYYY-MM-DD`（ADR 模式支持 frontmatter `archived: YYYY-MM-DD`）。严禁借封存顺手润色正文、重排格式或修改历史出链；目标重名、日期不明或源已冻结时停手。
+3. **迁移并记录归档日期**：`git mv` 移入 `archived/<class>/`（ADR 模式移入 `archived/` 或 `archived/<class>/`），保留首次提出日期、分类、文件名与正文：
+   - **严谨四态档**：保留第 3 行 `Status: implemented`，仅在第 4 行新增有效日历日期 `Archived: YYYY-MM-DD`；
+   - **轻量 ADR 档**：保留原有效状态（不覆盖 `accepted` / `superseded`，不给无状态原件伪造实施日期），仅在已有 YAML frontmatter 追加 `archived: YYYY-MM-DD` 或标题附近追加 `Archived: YYYY-MM-DD`。
+   - 严禁借封存顺手润色正文、重排格式或修改历史出链；目标重名、日期不明、正文为空、状态为 `proposed`/`rejected` 或源已冻结时立即停手。
 4. **逐条修复活跃入链**：当前规范与操作指引改链至活跃承接者，历史证据指向归档原件，失效指引撤下并交代原因；同步修改生成源与片段锚点，复搜旧标识核验无遗漏。已冻结来源保持原样并单列历史残链；若仍有现行消费者依赖旧路径且无兼容安排，暂停迁移。
-5. **审差异，再显式封存**：`git mv` 后变更已暂存，须以 `git diff HEAD` 对照移动前原件（确认去掉 `Archived:` 行后正文逐字节一致）并以 `git status --short --untracked-files=all` 核对全部新增附件；先按原模式与路径只读跑 `notes_guard.py` 确认仅报预期未封存项，再显式执行 `--seal`（禁止缩写开关）追加哈希，最后去掉 `--seal` 只读复检确认新增封存为 `0` 且退出码为 `0`。封存后禁止编辑、格式化、移动或删除；后续纠错在活跃区另写说明并引用原件。
+5. **审差异、核对精确授权集，再显式封存**：`git mv` 后变更已暂存，须以 `git diff HEAD` 对照移动前原件（确认去掉 `Archived:` 行后正文逐字节一致）并以 `git status --short --untracked-files=all` 核对全部新增附件（注意 `AGENTS.md`、`README.md` 为目录元文档，不纳入哈希封存）。先以相同目录、模式与策略执行**只读预检**，逐路径核对输出的 `unsealed_files` 与本次获准封存清单**完全相等**（出现额外未核准文件、缺项或任何其他错误立即停手重审）。仅在获得明确封存授权后，为每个获准文件显式传入 `--expect-unsealed <已审路径>`（该参数在脚本层选填，本工作流中统一要求显式携带以锁死封存集合）并配 `--seal`（禁止缩写开关）原子追加哈希（原子写与防软链遍历参见 `SRC-019`）；随后**移除 `--seal` 及全部 `--expect-unsealed` 参数**做只读复检，确认退出码为 `0`、`unsealed == 0` 且 `newly_sealed == 0`：
+   ```sh
+   # 仅在明确获得封存授权且完成只读预检与 diff 审阅后执行（ADR 仓改 --mode adr --notes-dir docs/adr）
+   python3 -I -B "${SKILL_DIR:?}/scripts/notes_guard.py" \
+     --root "${ROOT:?}" --mode lifecycle --notes-dir .agents/notes \
+     --expect-unsealed "archived/architecture/2025-01-12-reader.md" --seal
+   # 封存后移除 --seal 及全部 --expect-unsealed 参数只读复检（须 exit 0、unsealed=0、newly_sealed=0）
+   python3 -I -B "${SKILL_DIR:?}/scripts/notes_guard.py" \
+     --root "${ROOT:?}" --mode lifecycle --notes-dir .agents/notes --format json
+   ```
+   封存后禁止编辑、格式化、移动或删除；后续纠错在活跃区另写说明并引用原件。
 
 ## 六、附件登记原则
 
@@ -105,20 +118,20 @@
 
 ## 七、可信 `--base` 基线校验与无脚本降级
 
-本地只读检查只能比对当前工作区文件与当前 `archive-seals.json`；若 PR 同时改写已封存正文与清单哈希、删除整份清单、或修改策略删类目，必须依赖**受保护分支/CI 提供的可信 `--base` 提交**拦截。
+本地只读检查只能比对当前工作区文件与当前 `archive-seals.json`；若 PR 同时改写已封存正文与清单哈希、删除整份清单、或修改策略删类目，必须依赖**受保护分支/CI 提供的可信 `--base` 提交**拦截（`SRC-020`）。
 
-- **受保护 CI 调用方式**（`BASE_SHA` 由受保护目标分支事件确定，禁止取用 PR 内自选值；CI 中禁止运行 `--seal`；**必须为仓库内每一个受保护决策目录——含自定义路径——逐一显式指定 `--notes-dir` 与 `--mode`，任一命令返回非零即阻断合并**）：
+- **受保护 CI 调用方式**（`BASE_SHA` 由受保护目标分支事件确定，禁止取用 PR 内自选值；CI 中禁止运行 `--seal`；自定义策略可通过 `--policy` 传可信绝对路径；**必须为仓库内每一个受保护决策目录——含自定义路径——逐一显式指定 `--notes-dir` 与 `--mode`，任一命令返回非零即阻断合并**）：
   ```sh
-  git -C "$TRUSTED_REPO" rev-parse --verify --end-of-options "${BASE_SHA}^{commit}" &&
-  python3 -I "<SKILL_DIR>/scripts/notes_guard.py" \
-    --root "$CANDIDATE_ROOT" \
-    --repo "$TRUSTED_REPO" \
-    --notes-dir "$PROTECTED_NOTES_DIR" \
-    --mode "$PROTECTED_MODE" \
-    --base "$BASE_SHA" \
+  git -C "${TRUSTED_REPO:?}" rev-parse --verify --end-of-options "${BASE_SHA:?}^{commit}" &&
+  python3 -I -B "${SKILL_DIR:?}/scripts/notes_guard.py" \
+    --root "${CANDIDATE_ROOT:?}" \
+    --repo "${TRUSTED_REPO:?}" \
+    --notes-dir "${PROTECTED_NOTES_DIR:?}" \
+    --mode "${PROTECTED_MODE:?}" \
+    --base "${BASE_SHA:?}" \
     --format json
   ```
-- **防止候选树劫持基线目录**：在 `--mode auto` 且带 `--base` 时，脚本也会从可信提交枚举所有标准决策目录（`.agents/notes`、`docs/adr`、`docs/decisions`、`decisions`）的既有清单；若基线存在任何未被本次覆盖或已整体删除的封存目录，均直接报退出码 `4`（`TAMPER_BASE_UNCOVERED_DIR` / `TAMPER_BASE_DELETED`）。自定义路径则必须靠 CI 显式列举。
+- **防止候选树劫持基线目录（注意省略 `--notes-dir` 的前提）**：**仅当省略 `--notes-dir`** 且带 `--base` 时，脚本才会从可信提交自动枚举标准决策目录的既有清单（`--mode auto` 枚举 `.agents/notes`、`docs/adr`、`docs/decisions`、`decisions` 四处，`--mode adr` 枚举三处 ADR 候选）；若基线存在任何未被本次覆盖或已整体删除的非空封存目录，均直接报退出码 `4`（`TAMPER_BASE_UNCOVERED_DIR` / `TAMPER_BASE_DELETED`）。一旦显式传入 `--notes-dir`，脚本只校验该指定目录，因此受保护 CI 必须逐一显式列举每个受保护目录（含自定义路径）。
 - **导出快照 / Monorepo 子包**：当 `$CANDIDATE_ROOT` 不含 `.git`（如 `git archive` 或构建上下文）时，用 `--repo` 指向可信 Git 仓；若快照对应仓内子目录，额外传 `--repo-subdir packages/core`。
 - **PASS 边界**：退出码 `0` 仅证明结构、日期、无软链与封存字节相对基线完整，**不证明**首次封存内容真实、理由已失效或入链已修完。
 - **无 Python 或非标准布局降级**：手工逐项核对——① 同主题活跃记录无矛盾且取代链双向可达；② 转正记录已核对原验收并外分接口/操作；③ 归档文件相对可信基线无改动（`git diff <base> -- <archived-dir>`）；④ 交付中明示“未执行 `notes_guard.py`”或“未执行可信 `--base` 比对”。

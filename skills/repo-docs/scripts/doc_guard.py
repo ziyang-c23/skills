@@ -23,7 +23,8 @@ CREDENTIAL_PATTERN = re.compile(
     r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|(?:gh[pousr]_|github_pat_|sk-)[\w-]{16,}"
     r"|AKIA[A-Z0-9]{16}|(?i:\bBearer\s+[\w./+=-]{12,}"
     r"|\b(?:api[_-]?key|password|secret|token|access[_-]?token)[\"']?\s*[:=]\s*"
-    r"(?:[\"']|(?!(?:os\.(?:environ|getenv)|process\.env|env|config|settings|args|self)[.(\[]|undefined\b))"
+    r"(?:[\"']|(?!(?:os\.(?:environ|getenv)|process\.env|env|config|settings|args|self)[.(\[]|undefined\b"
+    r"|(?:options|cfg)\.token(?=$|[\s,;)\]}])))"
     r"[\w./+=-]{8,})"
 )
 RESIDUE = re.compile(
@@ -94,7 +95,7 @@ class Tags(HTMLParser):
             if not value:
                 continue
             if key == "id" or (tag == "a" and key == "name"):
-                self.ids.add(value)
+                self.ids.add(unicodedata.normalize("NFC", value))
             elif key in {"href", "src"}:
                 self.links.append((self.getpos()[0], value))
 
@@ -102,15 +103,35 @@ class Tags(HTMLParser):
 def visible_lines(source):
     fence = None
     comment = False
-    lines = source.splitlines()
+    lines = source.removeprefix("\ufeff").splitlines()
     front_end = -1
     if lines and lines[0].strip() == "---":
         front_end = next((i for i, x in enumerate(lines) if i and x.rstrip() in {"---", "..."}), -1)
-    in_list = False
+    list_indent = 0
+    depth = 0
     for index, line in enumerate(lines):
         if index <= front_end:
             yield ""
             continue
+        # Strip simple quote containers. A fence ends when its container ends.
+        quote = re.match(r"(?: {0,3}>[ \t]?)*", line)[0]
+        if fence and quote.count(">") > depth:
+            # A literal ">" inside a code example cannot open another container.
+            yield ""
+            continue
+        if depth != quote.count(">"):
+            depth = quote.count(">")
+            fence = None
+            list_indent = 0
+        line = line[len(quote):]
+        if list_indent and line.startswith(" " * list_indent):
+            line = line[list_indent:]
+        elif line.strip() and not fence:
+            list_indent = 0
+        if not comment and not fence and (item := re.match(r"^ {0,3}(?:[-*+]|\d+[.)]) {1,4}(?=\S)", line)):
+            if not list_indent:
+                list_indent = item.end()
+            line = line[item.end():]
         if fence:
             if re.fullmatch(r" {0,3}" + fence + r"\s*", line):
                 fence = None
@@ -121,14 +142,9 @@ def visible_lines(source):
             fence = mark[0] + "{%d,}" % len(mark)
             yield ""
             continue
-        if not comment:
-            item = re.match(r"^\s*(?:[-*+]|\d+[.)])\s", line)
-            if line.startswith(("    ", "\t")):
-                if not (in_list and item):
-                    yield ""
-                    continue
-            elif line.strip():
-                in_list = bool(item)
+        if not comment and line.startswith(("    ", "\t")):
+            yield ""
+            continue
         out = ""
         while line:
             if comment:
@@ -163,7 +179,8 @@ def slug(title):
     title = re.sub(r"!?\[([^\]]+)\]\[[^\]]*\]", r"\1", title)
     title = re.sub(r"<[^>]*>|(?<!\w)_+|_+(?!\w)", "", title)
     title = re.sub("\x00([0-9]+)\x00", lambda m: spans[int(m[1])], title)
-    return "".join("-" if c == " " else c for c in html.unescape(title).strip().lower()
+    title = unicodedata.normalize("NFC", html.unescape(title).strip().lower())
+    return "".join("-" if c == " " else c for c in title
                    if c in " -_" or unicodedata.category(c)[0] in "LMN")
 
 
@@ -194,7 +211,7 @@ def parse(source):
                 candidate = f"{base}-{counts[base]}"
             headings.add(candidate)
     tags.close()
-    return headings | tags.ids, sorted(tags.links)
+    return headings | tags.ids, sorted(tags.links, key=lambda link: link[0])
 
 
 def target(root, source, raw):
@@ -207,7 +224,7 @@ def target(root, source, raw):
     if name.startswith("/") or "\x00" in name:
         raise Boundary
     path = within(root, source.parent / name) if name else source
-    return path.resolve(), unquote(fragment) if sep else None
+    return path.resolve(), unicodedata.normalize("NFC", unquote(fragment)) if sep else None, name.endswith("/")
 
 
 def policy(args, root):
@@ -232,17 +249,20 @@ def policy(args, root):
         group = data.get(key, {})
         if not isinstance(group, dict):
             raise ValueError
+        normalized = {}
         for name, limit in group.items():
             relative(root, name)
-            if type(limit) is not int or limit <= 0:
+            name = Path(name).as_posix()
+            if type(limit) is not int or limit <= 0 or name in normalized:
                 raise ValueError
+            normalized[name] = limit
         for item in overrides:
             name, value = item.rsplit("=", 1)
             relative(root, name)
             if not value.isdecimal() or int(value) <= 0:
                 raise ValueError
-            group[name] = int(value)
-        limits.append({Path(k).as_posix(): v for k, v in group.items()})
+            normalized[Path(name).as_posix()] = int(value)
+        limits.append(normalized)
     return limits
 
 
@@ -253,6 +273,8 @@ def raise_walk_error(error):
 class Guard:
     def __init__(self, args):
         self.args = args
+        if not args.root.strip():
+            raise ValueError
         self.root = Path(args.root).resolve(strict=True)
         if not self.root.is_dir():
             raise ValueError
@@ -289,35 +311,40 @@ class Guard:
 
     def links(self):
         old = {relative(self.root, p).resolve() for p in self.args.inbound}
+        aliases = {p.parent for p in old if p.name.lower() == "readme.md"}
         for path in self.walk():
             if path.suffix.lower() in MARKDOWN and (text := self.read(path)) is not None:
                 self.files[path] = parse(text)
         for source, (_, links) in self.files.items():
+            previous = 0
+            ordinal = 0
             for line, raw in links:
+                ordinal = ordinal + 1 if line == previous else 1
+                previous = line
                 if not raw:
-                    self.report(1, "BROKEN_LINK", source, line)
+                    self.report(1, "BROKEN_LINK", source, line, link=ordinal)
                     continue
                 try:
                     result = target(self.root, source, raw)
                     if result is None:
                         self.external += 1
                         continue
-                    path, fragment = result
+                    path, fragment, directory_link = result
                     dest = path
                     if path.is_dir():
                         names = sorted(p.name for p in path.iterdir() if p.name.lower() == "readme.md")
                         filename = "README.md" if "README.md" in names or not names else names[0]
                         dest = within(self.root, path / filename)
                 except Boundary:
-                    self.report(4, "OUTSIDE_ROOT", source, line)
+                    self.report(4, "OUTSIDE_ROOT", source, line, link=ordinal)
                     continue
-                if any(path.is_relative_to(p) or dest.resolve() == p for p in old):
-                    self.report(0, "INBOUND", source, line, target=clean(path.relative_to(self.root).as_posix()),
+                if (directory_link and path in aliases) or any(path.is_relative_to(p) or dest.resolve() == p for p in old):
+                    self.report(0, "INBOUND", source, line, link=ordinal, target=clean(path.relative_to(self.root).as_posix()),
                                 fragment=clean(fragment or ""))
                 if not dest.is_file():
-                    self.report(1, "MISSING_README" if path.is_dir() else "BROKEN_LINK", source, line)
+                    self.report(1, "MISSING_README" if path.is_dir() else "BROKEN_LINK", source, line, link=ordinal)
                 elif fragment == "":
-                    self.report(1, "EMPTY_ANCHOR", source, line)
+                    self.report(1, "EMPTY_ANCHOR", source, line, link=ordinal)
                 elif fragment and dest.suffix.lower() in MARKDOWN:
                     if fragment == "top" or ("?plain=1#" in raw and re.fullmatch(r"L[0-9]+(-L[0-9]+)?", fragment)):
                         continue
@@ -328,7 +355,7 @@ class Guard:
                             continue
                         parsed = parse(text)
                     if fragment not in parsed[0]:
-                        self.report(1, "BROKEN_ANCHOR", source, line)
+                        self.report(1, "BROKEN_ANCHOR", source, line, link=ordinal)
 
     def budget(self):
         hard, soft = policy(self.args, self.root)
@@ -350,9 +377,9 @@ class Guard:
             self.report(0, "COUNT", path, count=count)
             if name in hard and count > hard[name]:
                 self.report(1, "HARD_LIMIT", path, count=count, limit=hard[name])
-            for pattern, limit in sorted(soft.items()):
+            for index, (pattern, limit) in enumerate(sorted(soft.items()), 1):
                 if count > limit and matches(pattern, name):
-                    self.report(0, "SOFT_LIMIT", path, count=count, limit=limit, advisory_only=True)
+                    self.report(0, "SOFT_LIMIT", path, count=count, limit=limit, rule=index, advisory_only=True)
 
     def residue(self):
         suffixes = MARKDOWN | CODE if self.args.include_code else MARKDOWN
@@ -372,17 +399,32 @@ class Guard:
 
 class Parser(argparse.ArgumentParser):
     def error(self, message):
-        # Argument values can contain private absolute paths.
-        self.print_usage(sys.stderr)
-        self.exit(2, "Invalid arguments. See --help.\n")
+        # Never echo arguments, including unrecognized options.
+        raise ValueError
+
+
+def output(command, fmt, code, findings, scanned=0, external=0):
+    result = dict(schema_version=1, command=command, exit_code=code, ok=code == 0,
+                  scanned=scanned, skipped_external=external, findings=findings)
+    if fmt == "json":
+        print(json.dumps(result))
+    else:
+        for item in findings:
+            extras = " ".join(f"{k}={v}" for k, v in item.items() if k not in {"path", "line", "kind"})
+            print(f"{item['path']}:{item['line']} {item['kind']} {extras}".rstrip())
+        print(f"{command or 'doc_guard'} scanned={scanned} skipped_external={external} exit={code}")
+    return code
+
+
+COMMANDS = ("links", "budget", "residue")
 
 
 def main():
     parser = Parser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("links", "budget", "residue"):
+    for command in COMMANDS:
         sub = commands.add_parser(command, allow_abbrev=False)
-        sub.add_argument("--root", default=".")
+        sub.add_argument("--root", default=".", help="target directory (default: current directory)")
         sub.add_argument("--format", choices=("text", "json"), default="text")
         if command == "links":
             sub.add_argument("--inbound", action="append", default=[])
@@ -392,28 +434,30 @@ def main():
                 sub.add_argument(flag, action="append", default=[], metavar="PATH=N")
         if command == "residue":
             sub.add_argument("--include-code", action="store_true")
-    args = parser.parse_args()
+    try:
+        args = parser.parse_args()
+    except ValueError:
+        argv = sys.argv[1:]
+        json_requested = "--format=json" in argv or any(
+            a == "--format" and b == "json" for a, b in zip(argv, argv[1:]))
+        command = argv[0] if argv and argv[0] in COMMANDS else None
+        if not json_requested:
+            parser.print_usage(sys.stderr)
+        return output(command, "json" if json_requested else "text", 2,
+                      [dict(kind="INVALID_ARGUMENTS", path=".", line=0)])
     try:
         guard = Guard(args)
     except (OSError, ValueError, RuntimeError):
-        print("Invalid root", file=sys.stderr)
-        return 2
+        return output(args.command, args.format, 2, [dict(kind="INVALID_ROOT", path=".", line=0)])
     try:
         getattr(guard, args.command)()
     except Boundary:
         guard.report(4, "OUTSIDE_ROOT")
     except (OSError, ValueError, RuntimeError):
         guard.report(2, "CONFIG_OR_READ_ERROR")
-    result = dict(command=args.command, exit_code=guard.code, scanned=len(guard.files),
-                  skipped_external=guard.external, findings=guard.findings)
-    if args.format == "json":
-        print(json.dumps(result, ensure_ascii=False))
-    else:
-        for item in guard.findings:
-            extras = " ".join(f"{k}={v}" for k, v in item.items() if k not in {"path", "line", "kind"})
-            print(f"{item['path']}:{item['line']} {item['kind']} {extras}".rstrip())
-        print(f"{args.command} scanned={len(guard.files)} skipped_external={guard.external} exit={guard.code}")
-    return guard.code
+    if not guard.files and not guard.code:
+        guard.report(2, "NO_FILES_SCANNED")
+    return output(args.command, args.format, guard.code, guard.findings, len(guard.files), guard.external)
 
 
 if __name__ == "__main__":

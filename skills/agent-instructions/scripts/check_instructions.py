@@ -13,6 +13,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, field
 import difflib
 import errno
+import html
 import json
 import os
 from pathlib import Path
@@ -27,7 +28,7 @@ from urllib.parse import unquote
 # =============================================================================
 
 TOOL_NAME = "check_instructions"
-TOOL_VERSION = "1.1.0"
+TOOL_VERSION = "1.2.0"
 SCHEMA_VERSION = 1
 
 EXIT_PASS = 0
@@ -51,6 +52,7 @@ KNOWN_RULE_PREFIXES: tuple[str, ...] = (
     "MD-",
     "LINK-",
     "GRAPH-",
+    "SRC-",
     "SEC-",
     "PKG-",
 )
@@ -147,7 +149,7 @@ BOOL_FM_KEYS: frozenset[str] = frozenset(
 
 SKILL_NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
-PROMPT_SLUG_RE = re.compile(r"(?<![A-Za-z0-9_-])\$([a-z0-9]+(?:-[a-z0-9]+)*)\b")
+PROMPT_SLUG_RE = re.compile(r"(?<![A-Za-z0-9_-])\$([a-z0-9]+(?:-[a-z0-9]+)*)(?![A-Za-z0-9_-])")
 YAML11_BOOLS: frozenset[str] = frozenset({"yes", "no", "on", "off"})
 
 EXTERNAL_SCHEMES: tuple[str, ...] = (
@@ -1248,7 +1250,7 @@ def extract_frontmatter(
 ) -> tuple[str | None, int, str, int, list[Finding]]:
     findings: list[Finding] = []
     lines = text.splitlines(keepends=True)
-    if not lines or lines[0].rstrip("\r\n") != "---":
+    if not lines or lines[0].lstrip("\ufeff").rstrip("\r\n") != "---":
         return None, 1, text, 0, findings
 
     pos = len(lines[0])
@@ -1790,7 +1792,7 @@ def check_openai_yaml(
                 col=policy_col,
                 message="SKILL.md 禁用了模型自动调用，但 agents/openai.yaml 允许或默认允许隐式调用",
                 evidence=f"allow_implicit_invocation: {allow_implicit}",
-                remediation="在 agents/openai.yaml 设置 policy.allow_implicit_invocation: false，或移除 SKILL.md 的 disable-model-invocation: true。",
+                remediation="核对预期调用策略并保留已有限制；若要求仅显式调用，请在 agents/openai.yaml 设置 policy.allow_implicit_invocation: false，未经授权勿放开自动触发。",
             )
         )
     elif not disable_model and allow_implicit is False:
@@ -1804,7 +1806,7 @@ def check_openai_yaml(
                 col=policy_col,
                 message="agents/openai.yaml 禁用了隐式调用，但 SKILL.md 未设置 disable-model-invocation: true",
                 evidence="allow_implicit_invocation: false",
-                remediation="在 SKILL.md 补充 disable-model-invocation: true，或将 allow_implicit_invocation 设为 true。",
+                remediation="核对预期调用策略并保留已有限制；若要求仅显式调用，请在 SKILL.md 补充 disable-model-invocation: true，未经授权勿放开隐式触发。",
             )
         )
 
@@ -1917,6 +1919,7 @@ def strip_inline_markdown(heading: str) -> str:
     s = re.sub(r"\[([^\]]+)\]\[[^\]]*\]", r"\1", s)
     s = re.sub(r"(`+)(.*?)\1", r"\2", s)
     s = re.sub(r"<[^>]+>", "", s)
+    s = html.unescape(s)
     s = re.sub(r"(\*\*|__|~~)(.*?)\1", r"\2", s)
     s = re.sub(r"(?<!\w)(\*|_)(.*?)\1(?!\w)", r"\2", s)
     s = re.sub(r"\\([\\`*_{}\[\]()#+\-.!~|<>])", r"\1", s)
@@ -2736,8 +2739,10 @@ def _parse_doc_frontmatter(
     findings: list[Finding] = []
     if is_skill_entry:
         if doc.fm_text is None:
-            # FM-UNCLOSED already recorded by extract_frontmatter when leading '---' was unclosed
-            if not doc.raw.lstrip("\ufeff").startswith("---"):
+            # FM-UNCLOSED already recorded by extract_frontmatter when leading '---' line was unclosed
+            raw_no_bom = doc.raw.lstrip("\ufeff")
+            first_line = raw_no_bom.splitlines()[0].rstrip("\r\n") if raw_no_bom else ""
+            if first_line != "---":
                 findings.append(
                     Finding(
                         rule_id="FM-MISSING",
@@ -2769,6 +2774,226 @@ def _parse_doc_frontmatter(
         )
         findings.extend(yaml_f)
     return None, findings
+
+
+_SRC_DEF_LIST_RE = re.compile(
+    r"^[ \t]*[-*+][ \t]+`?(SRC-(\d+))`?(?=[ \t\[—\-|:(]|$)"
+)
+_SRC_DEF_TABLE_RE = re.compile(r"^[ \t]*\|[ \t]*`?(SRC-(\d+))`?[ \t]*\|")
+_SRC_REF_RE = re.compile(r"(?<![A-Za-z0-9_-])(SRC-\d{3})(?![A-Za-z0-9_-])")
+_SRC_URL_RE = re.compile(r"https?://[^\s)>\]\"'`]+")
+
+
+def _strip_fences_and_comments(text: str, fm_end_offset: int = 0) -> str:
+    """Mask YAML frontmatter, fenced code blocks, and HTML comments while preserving newlines."""
+    chars = list(text)
+    n = len(chars)
+    _mask_span(chars, 0, min(fm_end_offset, n))
+
+    # Mask fenced code blocks
+    pos = 0
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    for line in text.splitlines(keepends=True):
+        line_start = pos
+        line_end = pos + len(line)
+        pos = line_end
+        if line_end <= fm_end_offset:
+            continue
+        stripped = line.rstrip("\r\n")
+        if not in_fence:
+            m_open = re.match(r"^[ ]{0,3}(`{3,}|~{3,})", stripped)
+            if m_open:
+                in_fence = True
+                fence_char = m_open.group(1)[0]
+                fence_len = len(m_open.group(1))
+                _mask_span(chars, line_start, line_end)
+        else:
+            _mask_span(chars, line_start, line_end)
+            m_close = re.match(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*$", stripped)
+            if m_close and m_close.group(1)[0] == fence_char and len(m_close.group(1)) >= fence_len:
+                in_fence = False
+
+    # Mask HTML comments outside fenced regions
+    masked_so_far = "".join(chars)
+    for m_cmt in re.finditer(r"<!--.*?-->", masked_so_far, flags=re.DOTALL):
+        _mask_span(chars, m_cmt.start(), m_cmt.end())
+
+    return "".join(chars)
+
+
+def check_sources_catalog(
+    sources_doc: ParsedDoc,
+    other_ref_docs: Sequence[ParsedDoc],
+) -> list[Finding]:
+    """Validate references/sources.md catalog integrity when present in a skill package."""
+    findings: list[Finding] = []
+    cleaned = _strip_fences_and_comments(
+        sources_doc.raw, max(0, len(sources_doc.raw) - len(sources_doc.body))
+    )
+    definitions: list[tuple[int, str, str, str]] = []
+
+    for lineno, line in enumerate(cleaned.splitlines(), start=1):
+        m = _SRC_DEF_LIST_RE.match(line) or _SRC_DEF_TABLE_RE.match(line)
+        if m:
+            definitions.append((lineno, m.group(1), m.group(2), line))
+
+    seen_ids: set[str] = set()
+    seen_urls: dict[str, str] = {}
+    ordered_valid: list[tuple[int, str, int]] = []
+
+    if not definitions:
+        findings.append(
+            Finding(
+                rule_id="SRC-EMPTY",
+                severity="error",
+                category="sources",
+                file=sources_doc.relpath,
+                line=1,
+                col=1,
+                message="references/sources.md 未包含任何 SRC-NNN 来源条目定义",
+                remediation="使用 '- SRC-001 [标题](URL) — ...' 格式从 SRC-001 起连续编目。",
+            )
+        )
+    else:
+        for lineno, raw_id, digits, line_text in definitions:
+            num = int(digits)
+            if len(digits) != 3 or num < 1:
+                findings.append(
+                    Finding(
+                        rule_id="SRC-ID-FORMAT",
+                        severity="error",
+                        category="sources",
+                        file=sources_doc.relpath,
+                        line=lineno,
+                        col=1,
+                        message=f"来源编号 '{raw_id}' 格式不合法（须为三位零填充且从 SRC-001 开始）",
+                        evidence=raw_id,
+                        remediation="改为三位零填充正整数编号（如 SRC-001）。",
+                    )
+                )
+            elif raw_id in seen_ids:
+                findings.append(
+                    Finding(
+                        rule_id="SRC-DUPLICATE",
+                        severity="error",
+                        category="sources",
+                        file=sources_doc.relpath,
+                        line=lineno,
+                        col=1,
+                        message=f"来源编号 '{raw_id}' 重复定义",
+                        evidence=raw_id,
+                        remediation="确保每条来源拥有唯一且连续的 SRC-NNN 编号。",
+                    )
+                )
+            else:
+                seen_ids.add(raw_id)
+                ordered_valid.append((lineno, raw_id, num))
+
+            m_url = _SRC_URL_RE.search(line_text)
+            if m_url:
+                url = m_url.group(0).rstrip(".,;。，；）)")
+                if url in seen_urls:
+                    findings.append(
+                        Finding(
+                            rule_id="SRC-URL-DUPLICATE",
+                            severity="warning",
+                            category="sources",
+                            file=sources_doc.relpath,
+                            line=lineno,
+                            col=1,
+                            message=f"来源主链接与 {seen_urls[url]} 重复：{url}",
+                            evidence=url,
+                            remediation="合并重复来源条目，保持一号一源。",
+                        )
+                    )
+                else:
+                    seen_urls[url] = raw_id
+
+        expected = 1
+        for lineno, raw_id, num in ordered_valid:
+            if num != expected:
+                findings.append(
+                    Finding(
+                        rule_id="SRC-SEQUENCE",
+                        severity="error",
+                        category="sources",
+                        file=sources_doc.relpath,
+                        line=lineno,
+                        col=1,
+                        message=f"来源编号不连续或乱序：期望 SRC-{expected:03d}，实际为 {raw_id}",
+                        evidence=raw_id,
+                        remediation="从 SRC-001 起按顺序严格连续编号，禁止跳号或跨包保留号段。",
+                    )
+                )
+                expected = num + 1 if num > expected else expected
+            else:
+                expected += 1
+
+    # Enforce zero '../' and zero local relative links inside references/sources.md
+    for link in sources_doc.links:
+        raw_target = link["target"].strip()
+        if not raw_target or raw_target.lower().startswith(EXTERNAL_SCHEMES):
+            continue
+        path_part, has_hash, _ = raw_target.partition("#")
+        path_decoded = unquote(path_part.strip())
+        if not path_decoded and has_hash:
+            continue
+        if ".." in Path(path_decoded).parts:
+            findings.append(
+                Finding(
+                    rule_id="SRC-PARENT-LINK",
+                    severity="error",
+                    category="sources",
+                    file=sources_doc.relpath,
+                    line=link["line"],
+                    col=link["col"],
+                    message=f"references/sources.md 禁止含 '..' 的相对链接：{path_decoded}",
+                    evidence=path_decoded,
+                    remediation="改用反引号纯文本指代根目录 LICENSE 或 NOTICE，严禁使用 '../' 链接。",
+                )
+            )
+        else:
+            findings.append(
+                Finding(
+                    rule_id="SRC-LOCAL-LINK",
+                    severity="error",
+                    category="sources",
+                    file=sources_doc.relpath,
+                    line=link["line"],
+                    col=link["col"],
+                    message=f"references/sources.md 作为单跳叶子文档禁止链向包内文件：{path_decoded}",
+                    evidence=path_decoded,
+                    remediation="移除包内相对链接，改用行内代码指代文件名以维持单跳零互链。",
+                )
+            )
+
+    # Verify all SRC-NNN references in sibling references/*.md resolve to defined IDs
+    if seen_ids:
+        for ref_doc in other_ref_docs:
+            ref_cleaned = _strip_fences_and_comments(
+                ref_doc.raw, max(0, len(ref_doc.raw) - len(ref_doc.body))
+            )
+            for lineno, line in enumerate(ref_cleaned.splitlines(), start=1):
+                for m_ref in _SRC_REF_RE.finditer(line):
+                    ref_id = m_ref.group(1)
+                    if ref_id not in seen_ids:
+                        findings.append(
+                            Finding(
+                                rule_id="SRC-DANGLING-REF",
+                                severity="error",
+                                category="sources",
+                                file=ref_doc.relpath,
+                                line=lineno,
+                                col=m_ref.start() + 1,
+                                message=f"引用了未在 references/sources.md 定义的来源编号：{ref_id}",
+                                evidence=ref_id,
+                                remediation="将编号对齐至 references/sources.md 中已定义的 SRC-NNN。",
+                            )
+                        )
+
+    return findings
 
 
 def audit_skill_unit(
@@ -2898,6 +3123,16 @@ def audit_skill_unit(
 
     # Sync check for agents/openai.yaml (with full directory-segment boundary check)
     findings.extend(check_openai_yaml(skill_root, scan_root_res, skill_fm_dict, config))
+
+    # Validate references/sources.md catalog integrity when present
+    sources_doc = docs_by_path.get((skill_root / "references" / "sources.md").resolve())
+    if sources_doc is not None:
+        other_ref_docs = [
+            d
+            for p, d in sorted(docs_by_path.items())
+            if p != sources_doc.path and posix_rel(p, skill_root).startswith("references/")
+        ]
+        findings.extend(check_sources_catalog(sources_doc, other_ref_docs))
 
     # Security & UTF-8 encoding scan on all candidate text files
     files_discovered = 0
@@ -3310,6 +3545,25 @@ def run_check(config: CheckConfig) -> LintReport:
         config.target.name if config.target.is_absolute() else config.target.as_posix()
     )
 
+    coverage_note: str | None = None
+    if mode == "file":
+        if any(Path(u.entry).name == "SKILL.md" for u in unit_reports):
+            coverage_note = "单文件模式：仅核验目标 SKILL.md，未验证技能包导航图与孤立文件（审整包请传技能目录）。"
+        else:
+            coverage_note = "单文件模式：仅核验目标文件及同边界导入链，未扫描全仓其他指令。"
+
+    summary_payload: dict[str, Any] = {
+        "targets_scanned": len(unit_reports),
+        "files_discovered": files_discovered,
+        "files_scanned": files_scanned,
+        "strict": config.strict,
+        "include_tests": config.include_tests,
+        "ignored_rules": sorted(config.ignore_rules),
+        "counts": counts,
+    }
+    if coverage_note is not None:
+        summary_payload["coverage_note"] = coverage_note
+
     return LintReport(
         schema_version=SCHEMA_VERSION,
         tool=TOOL_NAME,
@@ -3318,12 +3572,7 @@ def run_check(config: CheckConfig) -> LintReport:
         target=display_target,
         exit_code=exit_code,
         status=status,
-        summary={
-            "targets_scanned": len(unit_reports),
-            "files_discovered": files_discovered,
-            "files_scanned": files_scanned,
-            "counts": counts,
-        },
+        summary=summary_payload,
         units=sanitize_value([asdict(u) for u in unit_reports]),
         findings=sanitize_value([asdict(f) for f in sanitized_findings]),
     )
@@ -3337,6 +3586,8 @@ def render_markdown(report: LintReport) -> str:
     counts = report.summary["counts"]
     f_disc = report.summary.get("files_discovered", report.summary["files_scanned"])
     f_scan = report.summary["files_scanned"]
+    ignored = report.summary.get("ignored_rules") or []
+    coverage_note = report.summary.get("coverage_note")
     lines: list[str] = [
         f"# L0 静态校验报告（{report.status} · Exit {report.exit_code}）",
         "",
@@ -3346,8 +3597,26 @@ def render_markdown(report: LintReport) -> str:
             f"- **统计**：security={counts['security']} · syntax={counts['syntax']} · "
             f"error={counts['error']} · warning={counts['warning']} · info={counts['info']}"
         ),
-        "",
     ]
+    if ignored:
+        lines.append(
+            f"- **已忽略规则**：`{', '.join(ignored)}`（存在豁免规则，不可宣称全项无豁免通过）"
+        )
+    if coverage_note:
+        lines.append(f"- **范围说明**：{coverage_note}")
+    lines.append("")
+
+    if report.findings:
+        lines.append("## 发现项")
+        lines.append("")
+        for f in report.findings:
+            ev = f" · 证据：`{f['evidence']}`" if f.get("evidence") else ""
+            rem = f" · 建议：{f['remediation']}" if f.get("remediation") else ""
+            lines.append(
+                f"- **[{f['severity'].upper()}] `{f['rule_id']}`** `{f['file']}:{f['line']}:{f['col']}` — "
+                f"{f['message']}{ev}{rem}"
+            )
+        lines.append("")
 
     if report.units:
         lines.append("## 体量与导航摘要")
@@ -3369,28 +3638,40 @@ def render_markdown(report: LintReport) -> str:
             )
         lines.append("")
 
-    if report.findings:
-        lines.append("## 发现项")
-        lines.append("")
-        for f in report.findings:
-            ev = f" · 证据：`{f['evidence']}`" if f.get("evidence") else ""
-            rem = f" · 建议：{f['remediation']}" if f.get("remediation") else ""
-            lines.append(
-                f"- **[{f['severity'].upper()}] `{f['rule_id']}`** `{f['file']}:{f['line']}:{f['col']}` — "
-                f"{f['message']}{ev}{rem}"
-            )
+    if not report.findings:
+        if ignored:
+            lines.append("已覆盖且未忽略的静态检查项均未发现问题（存在已忽略规则，且 PASS 不替代宿主加载与人工语义核查）。")
+        else:
+            lines.append("已覆盖的静态检查项均未发现问题（PASS 不替代宿主加载与人工语义核查）。")
         lines.append("")
     else:
-        lines.append("已覆盖的静态检查项均未发现问题（PASS 不替代宿主加载与人工语义核查）。")
+        lines.append("> 边界说明：本报告仅覆盖已扫描文件的静态规则，不替代宿主实际加载、触发精度与人工语义核查。")
         lines.append("")
 
     return "\n".join(lines)
 
 
+class _SafeArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser with allow_abbrev=False and globally sanitized error messages."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("allow_abbrev", False)
+        super().__init__(*args, **kwargs)
+        self.last_error_message: str | None = None
+
+    def error(self, message: str) -> None:
+        clean_msg = sanitize_text(message)
+        self.last_error_message = clean_msg
+        self.print_usage(sys.stderr)
+        sys.stderr.write(f"{self.prog}: error: {clean_msg}\n")
+        raise SystemExit(EXIT_USAGE_OR_SYNTAX)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _SafeArgumentParser(
         prog="check_instructions.py",
         description="Read-only L0 static checker for AGENTS.md, CLAUDE.md, and SKILL.md packages.",
+        allow_abbrev=False,
     )
     parser.add_argument(
         "target",
@@ -3426,24 +3707,96 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _err(msg: str) -> int:
-    print(sanitize_text(msg), file=sys.stderr)
+def _detect_requested_format(argv: Sequence[str] | None) -> str:
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    for idx, tok in enumerate(tokens):
+        if tok == "--format" and idx + 1 < len(tokens):
+            if tokens[idx + 1] == "json":
+                return "json"
+        elif tok == "--format=json":
+            return "json"
+    return "md"
+
+
+def _build_error_json(
+    msg: str,
+    *,
+    error_code: str = "CLI-ERROR",
+    mode: str = "auto",
+    target: str = "",
+) -> str:
+    clean_msg = sanitize_text(msg)
+    clean_target = sanitize_text(target)
+    payload = {
+        "schema_version": SCHEMA_VERSION,
+        "tool": TOOL_NAME,
+        "tool_version": TOOL_VERSION,
+        "mode": mode,
+        "target": clean_target,
+        "exit_code": EXIT_USAGE_OR_SYNTAX,
+        "status": "FAIL",
+        "error": {
+            "code": error_code,
+            "message": clean_msg,
+        },
+        "summary": {
+            "targets_scanned": 0,
+            "files_discovered": 0,
+            "files_scanned": 0,
+            "strict": False,
+            "include_tests": False,
+            "ignored_rules": [],
+            "counts": {sev: 0 for sev in ("security", "syntax", "error", "warning", "info")},
+        },
+        "units": [],
+        "findings": [],
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+def _err(
+    msg: str,
+    *,
+    output_format: str = "md",
+    error_code: str = "CLI-ERROR",
+    mode: str = "auto",
+    target: str = "",
+    write_stderr: bool = True,
+) -> int:
+    clean_msg = sanitize_text(msg)
+    if write_stderr:
+        print(clean_msg, file=sys.stderr)
+    if output_format == "json":
+        print(_build_error_json(clean_msg, error_code=error_code, mode=mode, target=target))
     return EXIT_USAGE_OR_SYNTAX
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    requested_format = _detect_requested_format(argv)
     parser = build_parser()
     try:
         ns = parser.parse_args(argv)
     except SystemExit as exc:
         code = exc.code if isinstance(exc.code, int) else EXIT_USAGE_OR_SYNTAX
-        return EXIT_PASS if code == 0 else EXIT_USAGE_OR_SYNTAX
+        if code == 0:
+            return EXIT_PASS
+        err_msg = getattr(parser, "last_error_message", None) or "CLI 参数解析失败。"
+        return _err(
+            err_msg,
+            output_format=requested_format,
+            error_code="CLI-ARGUMENT-ERROR",
+            write_stderr=False,
+        )
+
+    out_fmt = ns.output_format
 
     if ns.target and ns.path_opt:
-        return _err("错误：位置参数 target 与 --path 不能同时指定。")
+        return _err("错误：位置参数 target 与 --path 不能同时指定。", output_format=out_fmt, mode=ns.mode)
     raw_target = ns.path_opt or ns.target
     if not raw_target:
-        return _err("错误：必须提供目标路径（位置参数或 --path）。")
+        return _err("错误：必须提供目标路径（位置参数或 --path）。", output_format=out_fmt, mode=ns.mode)
+
+    display_target = Path(raw_target).name if Path(raw_target).is_absolute() else raw_target
 
     for flag, val in (
         ("--max-lines", ns.max_lines),
@@ -3451,24 +3804,41 @@ def main(argv: Sequence[str] | None = None) -> int:
         ("--max-non-ws-chars", ns.max_non_ws_chars),
     ):
         if val is not None and val <= 0:
-            return _err(f"错误：{flag} 必须为正整数。")
+            return _err(
+                f"错误：{flag} 必须为正整数。",
+                output_format=out_fmt,
+                mode=ns.mode,
+                target=display_target,
+            )
 
     ignore_rules: set[str] = set()
     for rid in ns.ignore_rule:
         clean_rid = rid.strip().upper()
         if clean_rid.startswith("SEC-"):
-            return _err(f"错误：安全规则 '{clean_rid}' 不可通过 --ignore-rule 忽略。")
+            return _err(
+                f"错误：安全规则 '{clean_rid}' 不可通过 --ignore-rule 忽略。",
+                output_format=out_fmt,
+                error_code="CLI-FORBIDDEN-IGNORE",
+                mode=ns.mode,
+                target=display_target,
+            )
         if clean_rid:
             ignore_rules.add(clean_rid)
 
     target_path = Path(raw_target)
     if not target_path.exists() and not os.path.islink(target_path):
-        return _err(f"错误：目标路径不存在：{raw_target}")
+        return _err(
+            f"错误：目标路径不存在：{raw_target}",
+            output_format=out_fmt,
+            error_code="TARGET-NOT-FOUND",
+            mode=ns.mode,
+            target=display_target,
+        )
 
     config = CheckConfig(
         target=target_path,
         mode=ns.mode,
-        output_format=ns.output_format,
+        output_format=out_fmt,
         strict=ns.strict,
         require_openai_yaml=ns.require_openai_yaml,
         max_lines=ns.max_lines,
@@ -3481,9 +3851,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         report = run_check(config)
     except ValueError as exc:
-        return _err(f"错误：{exc}")
+        err_code = "TARGET-EMPTY" if str(exc).startswith("TARGET-EMPTY") else "CLI-VALUE-ERROR"
+        return _err(
+            f"错误：{exc}",
+            output_format=out_fmt,
+            error_code=err_code,
+            mode=ns.mode,
+            target=display_target,
+        )
     except OSError as exc:
-        return _err(f"错误：读取目标失败：{exc}")
+        return _err(
+            f"错误：读取目标失败：{exc}",
+            output_format=out_fmt,
+            error_code="TARGET-READ-ERROR",
+            mode=ns.mode,
+            target=display_target,
+        )
 
     if config.output_format == "json":
         print(render_json(report))

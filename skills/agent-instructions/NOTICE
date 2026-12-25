@@ -2,11 +2,10 @@ Agent Instructions
 Original Chinese guide, reference structure, zero-dependency static checker,
 and offline test suite by ziyang-c23 (MIT License, see LICENSE).
 
-Predecessor methodology adapted from the local writing-for-agents skill:
+Predecessor methodology adapted from the writing-for-agents skill:
 - Upstream repository: https://github.com/mattpocock/skills
 - Upstream path: skills/productivity/writing-for-agents
 - Upstream revision: d65391149dbb5fe76478e76fa8d5122b2aa5a70e
-- Local baseline revision: 9aceb4a
 
 MIT License
 
@@ -30,6 +29,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Consulted open specifications and research literature are cited for factual
-reference in references/verification-and-ablation.md and retain their own
-licenses and terms.
+Consulted open specifications, empirical literature, and open-source precedents
+are cataloged for factual reference in references/sources.md and retain their
+own licenses and terms.

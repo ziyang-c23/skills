@@ -1,10 +1,36 @@
 repo-docs
-本技能参考并改编 WncFht/agent-maintenance 的 maintain-docs 与 maintain-prose
-（https://github.com/WncFht/agent-maintenance），包括页面生命周期、篇幅、
-实验与升级记录、注释语义及会话残留判据。
-上游版本为 527af880f6feb0e352cae42b2c7601dc443b2b70。两份上游许可相同，全文见 LICENSE。
+
+本包改编 WncFht/agent-maintenance 中的 maintain-docs、maintain-prose 及共享参考与模板。
+https://github.com/WncFht/agent-maintenance
+固定提交 527af880f6feb0e352cae42b2c7601dc443b2b70
+吸收范围包括页面生命周期、篇幅预算、实验与升级记录、注释语义及会话残留判据。
+
+按上游《来源与取舍》追溯至 deepseek-ai/deepseek-harness 的 docs/AGENTS.md、
+dsh-doc、dsh-prose-standard 和 dsh-create-upgrade-guide。
+https://github.com/deepseek-ai/deepseek-harness
+固定提交 571902028a75c64c1d767f4ae5fd099485f0ddf0
+
+本包新增的三模式路由、中文示例与骨架、离线检查器及测试见 LICENSE。
+两级上游的版权与 MIT 许可相同，以下保留全文。
+
+MIT License
+
 Copyright (c) 2026 DeepSeek
 
-本包的三模式路由、中文示例与骨架、离线检查器及测试由本项目贡献者重新编写。
-Copyright (c) 2026 repo-docs contributors
-以上新增内容同样按随附 MIT License 发布。
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
