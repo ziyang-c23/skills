@@ -4,7 +4,7 @@
 
 ## 冷启动勘探与首稿
 
-首稿从一个常见改动和一个容易选错入口的改动开始（依据 `SRC-011`、`SRC-021`、`SRC-029`）。对每条候选规则追问：**删掉这行，下一位代理会在哪一步做错什么？**说不出具体差别就删掉。默认只建一份根文件，允许短至数行。
+首稿从一个常见改动和一个容易选错入口的改动开始（依据 `SRC-016`、`SRC-037`、`SRC-064`、`SRC-065`）。对每条候选规则追问：**删掉这行，下一位代理会在哪一步做错什么？**说不出具体差别就删掉。默认只建一份根文件，允许短至数行。
 
 ### 勘探四步
 
@@ -27,7 +27,7 @@
 
 ### 六类仓库极简首稿示范
 
-以下均为虚构示例，落地前须逐项对照目标仓库核实替换（分层仓工程先例见 `SRC-027`）。建议上限仅作删减提醒，无最低配额。
+以下均为虚构示例，落地前须逐项对照目标仓库核实替换（分层仓工程先例见 `SRC-055`）。建议上限仅作删减提醒，无最低配额。
 
 **1. 代码工程（根建议 12 行内）**
 
@@ -101,7 +101,7 @@
 
 父层写清默认范围，子层仅写差异。若父层写“所有包跑 A”，子目录只写“跑 B”，不能凭子目录位置推定豁免，须先核对父层是否授权替代；无法裁决时列出冲突并保留原文。
 
-### Codex 目录加载链与预算陷阱（`SRC-010`）
+### Codex 目录加载链与预算陷阱（`SRC-014`）
 
 排查 Codex 规则失效时，先画两条路径：**项目根到启动目录**（预测自动加载链）与**项目根到待改文件父目录**（差集最容易漏读），并分开记录磁盘存在、预计加载、观察加载与实际执行；多目标路径分别裁决，禁止把子目录豁免扩到兄弟目录。
 
@@ -111,7 +111,7 @@
 4. **32 KiB 共享预算**：`project_doc_max_bytes` 默认 32,768 字节，沿链共享扣减；超限会被截断或跳过叶层。拆分同链文件不省总字节，应缩短共同前缀并把低频细节外移。
 5. **空 override 陷阱**：项目层按文件名选中空的 `AGENTS.override.md` 后，可能把同层普通 `AGENTS.md` 遮住而自身无正文（版本敏感，须按实装核实）。恢复时应按授权移走覆盖文件，勿靠清空内容恢复。
 
-### 生成文件与手写段刷新（`SRC-018`）
+### 生成文件与手写段刷新（`SRC-039`）
 
 - **先判归属**：只要存在生成脚本、清单或历史标记任一托管线索，先核实所有权——**已知受托管却缺标记时禁止自动替换**；仅在确认无托管线索时按手写文件最小修改，首次新建不预埋生成框架。
 - **整文件生成**：只改生成源；长期保留的手写规则放到生成器支持的输入或包含文件。若现有输出含来源不明的手改，先与旧源渲染比对保住差异再刷新；无法还原时交差异建议，保留现场。
@@ -120,28 +120,30 @@
 
 ## 多宿主兼容与核心适配
 
-### Core–Adapter 单一正本架构（`SRC-002`）
+### Core–Adapter 单一正本架构（`SRC-004`）
 
-避免在 `AGENTS.md`、`CLAUDE.md`、`.cursor/rules/`、`.windsurf/rules/` 之间拷贝同一套规则。既有 `CLAUDE.md` 或生成模板为权威源时，未经授权不迁源、不强建第二份正文；新建且无既有约定时采用**单一核心正本 + 薄适配器（≤15 行）**：
+避免在 `AGENTS.md`、`CLAUDE.md`、`.cursor/rules/`、`.devin/rules/`、`.windsurf/rules/` 之间拷贝同一套规则。既有 `CLAUDE.md` 或生成模板为权威源时，未经授权不迁源、不强建第二份正文；新建且无既有约定时采用**单一核心正本 + 薄适配器（≤15 行）**：
 
 - **Layer 0 核心正本**：全仓通用契约写根 `AGENTS.md`，目录级规则写 `<subdir>/AGENTS.md`，技能正本放 `.agents/skills/<name>/`（目录级分域原生跨主流宿主，优于私有 glob）。
-- **公共预算提醒**：根 `AGENTS.md` 建议同时保持 **≤200 行** 与 **≤8–10 KB**（行数、UTF-8 字节与字符数分别统计、不互相换算），既留足 Claude Code 约 200 行注意力推荐线与 Windsurf / Antigravity 单文件上限余量，又为子目录链留出 Codex 32 KiB 空间。
+- **公共预算提醒**：根 `AGENTS.md` 建议同时保持 **≤200 行** 与 **≤8–10 KB**（行数、UTF-8 字节与字符数分别统计、不互相换算），既留足 Claude Code 约 200 行注意力推荐线与 Devin Local / Antigravity 单文件上限余量，又为子目录链留出 Codex 32 KiB 空间。
 - **Layer 1/2 薄适配器**：当目标宿主不原生发现正本、需跨目录按扩展名匹配或存在独立调用策略时，采用薄导入（如 1 行 `@AGENTS.md`）或确定性同步脚本并在产物顶部标注来源；若目标宿主不支持等价路径限定，保留前置保护并单列未迁项。
 
-### 六宿主指令与技能加载对照（`SRC-007`、`SRC-010`、`SRC-012`、`SRC-013`）
+### 六宿主指令与技能加载对照（`SRC-010`、`SRC-014`、`SRC-018`、`SRC-019`、`SRC-021`、`SRC-022`）
 
 | 宿主 | 主指令文件与层级 | 作用域/条件规则与 `AGENTS.md` 支持 | 覆写/截断与高发陷阱 | 技能目录与手动触发 |
 |---|---|---|---|---|
-| **Claude Code** | 全局 `~/.claude/CLAUDE.md` + 祖先链 `CLAUDE.md`/`CLAUDE.local.md` 启动串联；子目录按读写懒加载 | `.claude/rules/*.md`（仅认 `paths:` glob）；原生回退读 `AGENTS.md`（需 v2.1.277+，且仅当启动工作目录及全部祖先目录均无 `CLAUDE.md`、`.claude/CLAUDE.md` 或 `CLAUDE.local.md` 时生效）；共存须在 `CLAUDE.md` 首行显式写 `@AGENTS.md` 或改配置为 `claude-md-and-agents-md` | **默认模式（`claude-md-or-agents-md`）下，启动目录或任意祖先目录存在 `CLAUDE.md`/`.claude/CLAUDE.md`/`CLAUDE.local.md` 均会遮蔽 `AGENTS.md` 回退**；`@import` 最多 4 跳且**启动全量展开不省 token**；`sed -i` 等 shell 不触发子目录懒加载与 `paths:`；建议 ≤200 行 | `.claude/skills/`（全局 `~/.claude/skills/`）；手动 `/<name>` |
+| **Claude Code** | 全局 `~/.claude/CLAUDE.md` + 祖先链 `CLAUDE.md`/`CLAUDE.local.md` 启动串联；子目录按读写懒加载；Auto memory（`MEMORY.md`）按仓跨 worktree 共享 | `.claude/rules/*.md`（仅认 `paths:` glob）；原生回退读 `AGENTS.md`（仅当启动工作目录及全部祖先目录均无 `CLAUDE.md`/`.claude/CLAUDE.md`/`CLAUDE.local.md` 时生效，`~/.claude/CLAUDE.md`、组织 managed `CLAUDE.md` 与 `.claude/rules/` 不计入遮蔽检查）；共存须显式 `@AGENTS.md` 或改配 `claude-md-and-agents-md`（自动去重 `@AGENTS.md`/软链） | **不读取** `AGENTS.local.md`、`AGENTS.override.md` 或 `.agents/` 目录下任何文件；`@import` 最多 4 跳且**启动全量展开不省 token**；`sed -i` 等 shell 不触发子目录懒加载与 `paths:`；Auto memory 默认仅加载前 **200 行或 25 KB**；`CLAUDE.md` 建议 ≤200 行 | `.claude/skills/`（全局 `~/.claude/skills/`）；手动 `/<name>` |
 | **OpenAI Codex** | 全局 `~/.codex/AGENTS.md` + 根→CWD 自上而下拼接 | 目录级 `AGENTS.md`；原生主标准 | 同层 `AGENTS.override.md` 整文件替代 `AGENTS.md`；默认 32 KiB 链总预算 | `.agents/skills/`（全局 `~/.agents/skills/`）；手动 `$<name>` 或 `/skills` |
-| **Cursor** | 根与子目录 `AGENTS.md` + `.cursor/rules/*.mdc` | 原生支持 `AGENTS.md`；`.mdc` 四态加载（见下表），必须 `.mdc` 扩展名 | 勿与 `alwaysApply: true` `.mdc` 重复写 `AGENTS.md`；勿把 `.mdc` 软链为 `AGENTS.md` | `.cursor/skills/`、`.agents/skills/`（兼容 `.claude/skills/`）；手动 `/<name>`，规则 `@<rule>` |
-| **Windsurf** | 根与子目录 `AGENTS.md` + `.windsurf/rules/*.md` | 原生支持 `AGENTS.md`（根 `always_on`，子目录 `<dir>/**`）；`.md` 四态 `trigger` | 单文件硬上限 **12,000 字符**（全局 6,000 字符），超限截断 | `.windsurf/skills/`、`.agents/skills/`；手动 `@<name>` |
-| **Antigravity / Orca** | CWD→`.git` 根向上遍历 `AGENTS.md`/`GEMINI.md`（按真实路径去重） | 原生支持 `AGENTS.md`；`.agents/rules/*.md`、`rules.json`；支持 `@[label](path)` | 单文件 24 KB 截断；总规则 20k tokens 超限降级为路径指针；忌 `GEMINI.md` 与 `AGENTS.md` 重写两份 | `.agents/skills/` 与 `.agents/skills.json`；对话点名或宿主选择 |
-| **OpenCode** | 全局 `~/.config/opencode/AGENTS.md` + CWD 向上遍历 | 原生支持 `AGENTS.md`（缺省回退 `CLAUDE.md`）；`opencode.json` `instructions` | 向上遍历可能越过项目根至父目录；忌依赖远程 HTTP 规则承载核心契约 | `.opencode/skills/`、`.agents/skills/`、`.claude/skills/`；`@` 或 `/skills` |
+| **Grok Build（原 Cursor）** | 根与子目录 `AGENTS.md` + `.grok/rules/` / `.cursor/rules/*.mdc` | 原生支持 `AGENTS.md`；`.mdc` 四态加载（见下表） | 桌面 IDE 仅认 `.cursor/rules/*.mdc` 而忽略纯 `.md`，但 **Grok Build TUI 会读取 `.grok/rules/`、`.cursor/rules/` 与 `.claude/rules/` 下全部 `*.md` 并在每次会话全量加载**——勿放非 `.mdc` 说明稿；勿与 `alwaysApply: true` 重复写 `AGENTS.md` | `.cursor/skills/`、`.agents/skills/`（兼容 `.claude/skills/`）；手动 `/<name>`，规则 `@<rule>` |
+| **Devin Local（原 Windsurf）** | 根与子目录 `AGENTS.md` + `.devin/rules/*.md`、`.devin/global_rules.md`（全局 `~/.devin/`） | 原生支持 `AGENTS.md`（根 `always_on`，子目录 `<dir>/**`）；`.md` 四态 `trigger`；默认兼容导入 `.windsurf/rules/*.md`、`.windsurf/global_rules.md` 与 `.windsurfrules` | **`.devin/rules/` 与旧 `.windsurf/rules/` 并存会双份加载**；旧 Windsurf 规则存在单文件 12,000 字符（全局 6,000 字符）截断上限，具体限额按实装版本冒烟确认 | `.windsurf/skills/`、`.agents/skills/`；手动 `@<name>` |
+| **Antigravity / Orca** | CWD→`.git` 根向上遍历 `AGENTS.md`/`GEMINI.md`（按真实路径去重；Gemini CLI 于 `2026-06-18` 过渡至 Antigravity CLI，`SRC-021`） | 原生支持 `AGENTS.md`；`.agents/rules/*.md`、`rules.json`；支持 `@[label](path)` | 单文件 24 KB 截断；总规则 20k tokens 超限降级为路径指针；忌 `GEMINI.md` 与 `AGENTS.md` 重写两份 | `.agents/skills/` 与 `.agents/skills.json`；对话点名或宿主选择 |
+| **OpenCode** | 全局 `~/.config/opencode/AGENTS.md` + **CWD → 逐级父目录 → 根 `AGENTS.md`（由近到远）** | 原生支持 `AGENTS.md`（缺省回退 `CLAUDE.md`）；`opencode.json` `instructions`；`OPENCODE_DISABLE_PROJECT_CONFIG=1` 跳过项目发现但保留全局 | 拼接顺序“由叶到根”与 Codex“由根到叶”相反且**不做冲突裁决**；在 `$HOME` 内向上至 `$HOME`、在 `$HOME` 外止于项目根；忌依赖远程 HTTP 规则承载核心契约 | `.opencode/skills/`、`.agents/skills/`、`.claude/skills/`；`@` 或 `/skills` |
 
-### Cursor `.mdc` 与 Windsurf 四态映射
+> **扩展宿主 `AGENTS.md` 收敛简注**：**GitHub Copilot**（`.github/copilot-instructions.md` + 任意目录 `AGENTS.md`，`SRC-020`）、**Cline**（`.clinerules/` + `paths:` + `AGENTS.md`，`SRC-024`）、**Zed**（以 `AGENTS.md` Instructions + Skills 取代旧 Rules，`SRC-025`）与 **JetBrains Junie**（`.junie/AGENTS.md` / 根 `AGENTS.md` / `~/.junie/AGENTS.md`，`SRC-026`）均已原生收敛到 `AGENTS.md`，无需单独维护副本。
 
-| 语义模式 | Cursor `.cursor/rules/*.mdc` | Windsurf `.windsurf/rules/*.md` | 成本 |
+### Grok Build（原 Cursor）`.mdc` 与 Devin Local（原 Windsurf）四态映射
+
+| 语义模式 | Grok Build / Cursor `.cursor/rules/*.mdc` | Devin Local / Windsurf `.devin/rules/*.md` | 成本 |
 |---|---|---|---|
 | 常驻 | `alwaysApply: true` | `trigger: always_on` | 每轮全量（仅放极简底线） |
 | 按路径 | `alwaysApply: false` + `globs: [...]` | `trigger: glob` + `globs: ...` | 命中路径加载（确定性高） |

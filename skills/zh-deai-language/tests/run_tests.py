@@ -59,6 +59,21 @@ class TestSchemaAndDocs(unittest.TestCase):
                     resolved.exists(), f"Broken link in {mf.name}: {target} -> {resolved}"
                 )
 
+    def test_sources_numbering_contiguous_and_refs_valid(self) -> None:
+        sources_md = (BASE / "references" / "sources.md").read_text(encoding="utf-8")
+        defined = re.findall(r"^- (SRC-\d{3})\b", sources_md, flags=re.MULTILINE)
+        self.assertGreater(len(defined), 0, "No SRC-NNN entries found in sources.md")
+        expected = [f"SRC-{i:03d}" for i in range(1, len(defined) + 1)]
+        self.assertEqual(defined, expected, "sources.md SRC-NNN numbering must be contiguous from SRC-001")
+        self.assertNotIn("../../", sources_md, "sources.md should not contain cross-skill relative links")
+
+        defined_set = set(defined)
+        md_files = [BASE / "SKILL.md"] + sorted((BASE / "references").glob("*.md"))
+        for mf in md_files:
+            txt = mf.read_text(encoding="utf-8")
+            for ref in re.findall(r"\bSRC-\d+\b", txt):
+                self.assertIn(ref, defined_set, f"Dangling source reference {ref} in {mf.name}")
+
     def test_mask_invariant_length_and_newlines(self) -> None:
         samples = [
             "---\ntitle: 测试\n---\n正文 $ a + b = c $ 与 `$100`。\n~~~python\n赋能\n~~~\n见 https://a.cn。赋能。",

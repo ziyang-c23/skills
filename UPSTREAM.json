@@ -504,7 +504,7 @@
         "Add anti-jargon and anti-over-specification rules (B10–B11, D10, L121–L138), engineering proposal case and empirical sources SRC-045–SRC-051",
         "Replace skills/zh-deai-language verbatim with Violet v2 (adds rules/zh_deai_rules.json, scripts/common.py, scripts/scan.py, scripts/verify_diff.py, tests/run_tests.py, 4-mode routing, G1-G6 guardrails, T1-T5 rhetoric tests, C9-C12, D10-D13, L121-L160, 3 new cases and SRC-088-SRC-091; supersedes prior 4abb470/72d84e8/9aceb4a additions)"
       ],
-      "snapshot_sha256": "c8de23376e9327a9d7746e7eaeacdce2175f3934cb2224bcda567505fd81c171",
+      "snapshot_sha256": "acd9051072a0333fe432da52290921436b71e834e1aefe51b850326bf1d2fc0c",
       "license": "MIT for original content. External references retain their own licenses. See LICENSE and NOTICE.",
       "exceptions": {
         "references/wikipedia-signs-en-zh.md": "CC-BY-SA-4.0, adapted from English and Chinese Wikipedia contributors, oldid=1392665522 and oldid=96170373"
@@ -516,17 +516,20 @@
         "references/cases.md": "246da71fd902de50b02ce87bc7793a599eaa89a492854bd45fb2cad13c8adb3a",
         "references/lexicon.md": "cfc2c33b54b2508a00138b5bdaa881d6096da5e840f1fb37729dcaa8ff1afa38",
         "references/rewrite-protocol-and-guardrails.md": "737b57e92005f06f1ba02032464f7bbfaea3a4dc4b6afdd560918d677a93dd9e",
-        "references/sources.md": "d995bae457a3251dcf5521174fa3e2c335584ef73630fd460bb23265012619f8",
+        "references/sources.md": "58770ca9a806292447fd196aacdcf5a8b777450caeffd1c494343cb8bc12e963",
         "references/wikipedia-signs-en-zh.md": "d8432572cf389787edd546c914476f52af89f160c83304405f067f726f9f458e",
         "references/zh-deai-catalog.md": "a526452915cb5e70b5695082c6c35668d5e5780f3f64b11ff296cddf8d887ec4",
         "rules/zh_deai_rules.json": "2b12843406d817a29a89f48bca1d27a03a998d19cf461b24533ba7323b8d5443",
         "scripts/common.py": "47d7f6bba621a74c6ad115bd8a5ae860451b05a06257c6ea578db045ebddc5d2",
         "scripts/scan.py": "4fa6ce445128c9622837e29e495677132139a95b0f4f220c80feb9240830273d",
         "scripts/verify_diff.py": "ce6427b339e81ef3cbf66c1e89314f27fc2b3e6c04f9b1b409d19f45190359ee",
-        "tests/run_tests.py": "04676c94c84e6d8222e2b14bd905dbf55cf3307ee7fb5c39b16b82506cfcf505"
+        "tests/run_tests.py": "0e819ec61472190d7a246b99a09830b3704a5125c34b84e9bd1aec26c9e11382"
       },
       "status": "active",
-      "category": "Writing & Documentation"
+      "category": "Writing & Documentation",
+      "local_modifications": [
+        "Renumber the 48 sources consecutively and test the sequence"
+      ]
     },
     {
       "name": "agent-instructions",
@@ -551,18 +554,19 @@
         "SKILL.md": "1e202a5f1de4a65b9a4b93848b6231aacccb948b8dfaed9d85bce227de78d7ee",
         "agents/openai.yaml": "f8926fbbd41516f837263386de8507777874f9531c82f7f4a40f625401ac75f7",
         "references/cases.md": "0668f585deda29f937649414999ed2eab50887f377cdf4615650e04b363bab25",
-        "references/controls-and-pathologies.md": "5b4af4ff849ea77952b11ea93c0853a9b0bea76a88ba32461e77fd6df246d94c",
-        "references/project-scope-and-hosts.md": "0adfb5a6530068975994aeb07c18ea8e917119f36bec8d5fbd4e10efcb6a5a4d",
-        "references/skill-packaging-and-routing.md": "5e848f2a095b5b3909c437a61202b2f5a3486b31e3e78a145619f697d8f36608",
-        "references/sources.md": "6fef93643d28db342c911390a3b6c1f003ac98c2bad898d55c503797cf17a8b5",
-        "references/verification-and-ablation.md": "510a6435f24f21d8628a12ecface523ffc20ae7008f2f579573d81caf85f4b11",
+        "references/controls-and-pathologies.md": "6c851784b057e11dad970c24c3a65ee14db92d3d1f3b4d04ac826ae463e5a4ef",
+        "references/project-scope-and-hosts.md": "bf5bd441bd2476a06db40bd542fcc92944dc0f8db5b8267f5e4728bac54bd969",
+        "references/skill-packaging-and-routing.md": "1f4f56b4ef65e0d19efdf14520c5231a70c7fbbce4838f097349b692798dbf4d",
+        "references/sources.md": "16045d0e07dc40f4a46132efba24deac7cd9621e8cf987285c0e2564c9d768dc",
+        "references/verification-and-ablation.md": "8faf3ff0dd082e84e550df527b763d5f92cf4126d494adf455a1c8b46ade7ea5",
         "scripts/check_instructions.py": "c2c0c3ea423552b4967c54aa3780dbc5ff63cf37467e722e7612bd063a8e9efa",
         "tests/routing.md": "c5cd2ccdd923a8967188d27194708717133756a1c557191ef67e5c143cda99c6",
-        "tests/test_check_instructions.py": "e4bae34faf72b8f61a48bdcfebadd147988dafbcafb42c8f10b5e6c108708f39"
+        "tests/test_check_instructions.py": "885fda14a4516bbe027489b750762ba5f1ae6d6d270d0aca02d0da198392281d"
       },
-      "snapshot_sha256": "1fcb62bd072b91ab9efa66ffa1ee51aafb4bd2ecadb501e095d8d780d402cd48",
+      "snapshot_sha256": "f8aea71b5ce9c663f2a5e110d3d882b022063a2ab233041aea77bdcdc977194d",
       "local_modifications": [
-        "Add 30 sources and worked cases, rename the routing suite, and harden instruction checks and path redaction"
+        "Add 30 sources and worked cases, rename the routing suite, and harden instruction checks and path redaction",
+        "Expand the bibliography to 68 entries in a simple list and update citations and tests"
       ]
     },
     {
@@ -593,20 +597,21 @@
         "assets/tutorial.md": "fd5106a95b28ecea0eb62aa4fcfb2a298d0edff2a18d9188d95022d7cbd70861",
         "assets/upgrade-guide.md": "6a06c71bed0fc32f77214a8e5fee5d7af5b87a738d42b76abe208ec5ebd1cd30",
         "references/cases.md": "cba48850a01bda7fa2cd4f466053c0c30607766c63235f62846c7c58842c5284",
-        "references/comments-and-residue.md": "fabff2a11d36f5886e51e80b9305e37c95fd1aaafd9a1da25fec8034ba0d7ab2",
-        "references/experiments.md": "53e348baaf57a74fbcf3c90cba1bc12cfae04b30b1d7086517f7ed797190bf44",
-        "references/pages-and-ia.md": "6303d694f21bbc992e49a66941bcd2ffbc3104ee41e12a693424d8658e752a8d",
-        "references/sources.md": "074cfbc9c6c797ed8a60351914ed2c6de8ae815b61c6931d6ddddcf7019e8c22",
-        "references/upgrades-and-postmortems.md": "17f0bd5856112ac9b6abfe4dfbf020140dad1aa780ebde40e4c972c31a6b3458",
+        "references/comments-and-residue.md": "3a4a3e43c4736e812a59e6689d5ca4d58d38108add4e5446aee0a9eade05394a",
+        "references/experiments.md": "95b05c7679bd530d1cbfdf4d9b3c57737ac10e3c0c98f1e8c27d747c8de7a1a9",
+        "references/pages-and-ia.md": "055cc2c3d045e6d38f78c0d0f8cd63e7c236f460cfe5453537ca18871d61bcbd",
+        "references/sources.md": "58f3843062f0cea6b8d665664ffce52232904774348d69fc33294e1f1645f48f",
+        "references/upgrades-and-postmortems.md": "11a2bfc81c74058507b7ddbee1b7ee2aac3858a75d40dc643347d766f34d0324",
         "references/verification-and-sync.md": "1229825ba63f5a740df5fb4ba765d6e5b7c80ca8472d20d545b22f31c28c98b2",
         "scripts/doc_guard.py": "e7c33c1047c6e1ce7460b80878e19a32c79aabc80e1c0cefa5d646a403af5e04",
         "tests/routing.md": "ca07ef8babbf5ad954929807b5af6f703067ee6f97c0bdb6ba832c2b242f1bca",
         "tests/test_doc_guard.py": "14149d77e699af096f66a412c3f361840cf03032dd3cd81776a12b0d0d3a0010",
-        "tests/test_package.py": "e3005593840c2deb245d35f80cf71dfb00524624713fdd607671d8d0a22a705e"
+        "tests/test_package.py": "62336f2a8da5fa33a10993cd527500f777a846e93fb868da3373517af2aa9aeb"
       },
-      "snapshot_sha256": "3c233fd73d4937393537d9530861b3afb6497afa05c486a576fdae0df1fd3bc4",
+      "snapshot_sha256": "ad6ef54f4ae5068a5c6bb9244f8479c9aff2b1df2912c72317cf7126f27892fb",
       "local_modifications": [
-        "Add 24 sources and worked cases, expand routing coverage, and strengthen Markdown and link checks"
+        "Add 24 sources and worked cases, expand routing coverage, and strengthen Markdown and link checks",
+        "Expand the bibliography to 67 entries in a simple list and update citations and tests"
       ]
     },
     {
@@ -647,18 +652,19 @@
         "assets/glossary-minimal.md": "d10f299126bef6b9154b39c62fef0b3fe5c89a2cfcb5e9709a16dd59c7aeacd5",
         "assets/note-implemented.md": "ab2eed623b901b6eb6f653d092ae7dc2bd102ef885b1fda20200e49cb0686de5",
         "assets/note-proposed.md": "6f0317385134ec82eb540690d0c9e9e75812af5e5402e0c021c2316ebf5a0c27",
-        "references/admission-and-tiers.md": "990c6e75f741aed3369cdb50e07c700ec380b58775772a125575d9be9790b335",
+        "references/admission-and-tiers.md": "207097af9b71b0e66a0d0df372bbe69343b932e96320fcdd72f7d66947ee1dbe",
         "references/cases.md": "32b648235bceb48cdca9747293e3152cadef7a3ed81baaf9fe170bdc53251a68",
-        "references/glossary-and-notation.md": "6dac4113fbff63764974550d40b83032c017d324a4bca208fcecb9142d51bf40",
-        "references/lifecycle-and-archiving.md": "78d16ced847a0fe4fef80c4e636567239272ce79bf9fe013354623d2d4099f27",
-        "references/sources.md": "6c5d49cdf4c14c14562ca3904137331113ff972b2e4f466f93c94713ea2b97cd",
+        "references/glossary-and-notation.md": "04a2fb6fb1ae22e26b341d222fda6fc29e73e1f0576a839b4ddf5fb4fd233bae",
+        "references/lifecycle-and-archiving.md": "7c4cc3940bac24077a1f565bb797f32b3e5aa12f31bb91f19c37529d86e1e4b5",
+        "references/sources.md": "09cc9f68365ded7df511e853cca9efc3d498f3359df6467d2c2948acf46e8b0c",
         "scripts/notes_guard.py": "6e47791353f00958218444c63ca303d4d2b67e9fa8ee0ae1801f3d4096b349d9",
         "tests/routing.md": "09d6aa2d95a051477a72ae57ebb15f0ebbbc97a206ddebdaa9a3e6e75d804148",
-        "tests/test_notes_guard.py": "eddd2b00d8e76dd3db8919244a9d5b8dc45f40e2d7e95eb05c8b016863863f53"
+        "tests/test_notes_guard.py": "42763cbc793dc2a26398618d8254b0efd09fb84f0f5f0e14c4a37aad3ed07bfb"
       },
-      "snapshot_sha256": "1f54dd41a92c3cec834d7c109639edee11e67b83c4802a06585b9c433eec8c25",
+      "snapshot_sha256": "79e732e241c5643390e9f6cbdc8afc750653c4857089ad200d1a792464900cac",
       "local_modifications": [
-        "Catalog 20 sources, add worked cases and routing tests, and strengthen note validation and lifecycle checks"
+        "Catalog 20 sources, add worked cases and routing tests, and strengthen note validation and lifecycle checks",
+        "Expand the bibliography to 64 entries in a simple list and update citations and tests"
       ]
     }
   ],

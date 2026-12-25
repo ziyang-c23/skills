@@ -52,26 +52,22 @@
 - SRC-036 [Assessing GPTZero's Accuracy in Identifying AI vs. Human-Written Essays (Dik et al., arXiv:2506.23517)](https://arxiv.org/abs/2506.23517)
 - SRC-037 [Sycophancy in GPT-4o: what happened and what we're doing about it (OpenAI, 2025)](https://openai.com/index/sycophancy-in-gpt-4o/)
 
-> 注：编号 `SRC-038` 至 `SRC-070`（国家标准、行业标准、官方术语库与高校论文模板）归口维护于联用技能[学术资料来源](../../zh-academic-style/references/sources.md)，本表不重复编号。
-
 ## v2.0 增补实证研究与参考项目（2025–2026）
 
-以下条目用于支撑 v2.0 新增的 Slop 多维分类、回溯自审（Pass-2 Audit）、篇幅与节奏四轴风格指标及迭代审校机制（均已核验原始链接与许可，仅提炼原创方法与工程原则）：
-
-- SRC-088 [Measuring AI "Slop" in Text (Shaib et al., arXiv:2509.19163)](https://arxiv.org/abs/2509.19163)
-- SRC-089 [Antislop: A Comprehensive Framework for Identifying and Eliminating Repetitive Patterns in Language Models (Paech et al., arXiv:2510.15061)](https://arxiv.org/abs/2510.15061)
-- SRC-090 [SlopBench: How Well Can We Rank Language Models by Slop? A Multi-Domain Benchmark of Repetitive AI Writing (Roongta et al., arXiv:2609.33905)](https://arxiv.org/abs/2609.33905)
-- SRC-091 [hey-dmitri/DeAI_Skill (CC0-1.0)](https://github.com/hey-dmitri/DeAI_Skill)
+- SRC-038 [Measuring AI "Slop" in Text (Shaib et al., arXiv:2509.19163)](https://arxiv.org/abs/2509.19163)
+- SRC-039 [Antislop: A Comprehensive Framework for Identifying and Eliminating Repetitive Patterns in Language Models (Paech et al., arXiv:2510.15061)](https://arxiv.org/abs/2510.15061)
+- SRC-040 [SlopBench: How Well Can We Rank Language Models by Slop? A Multi-Domain Benchmark of Repetitive AI Writing (Roongta et al., arXiv:2609.33905)](https://arxiv.org/abs/2609.33905)
+- SRC-041 [hey-dmitri/DeAI_Skill (CC0-1.0)](https://github.com/hey-dmitri/DeAI_Skill)
 
 ## 参考项目许可记录
 
-SRC-071 至 SRC-080 涉及的作品未核得开放许可，已排除其文本、分类和例句，不提供转载。
-SRC-083 未查到明确的仓库许可。SRC-087 的许可为 CC-BY-SA-4.0。两者均只列书目信息，不采用正文、框架或例句。
+未核得开放许可的作品，其文本、分类和例句均不收录，也不提供转载。
+SRC-044 未查到明确的仓库许可。SRC-048 的许可为 CC-BY-SA-4.0。两者均只列书目信息，不采用正文、框架或例句。
 
-- SRC-081 [hardikpandya/stop-slop (MIT)](https://github.com/hardikpandya/stop-slop)
-- SRC-082 [worldwonderer/oh-story-claudecode (MIT)](https://github.com/worldwonderer/oh-story-claudecode)
-- SRC-083 [hylarucoder/ai-flavor-remover (未见明确许可)](https://github.com/hylarucoder/ai-flavor-remover)
-- SRC-084 [KKKKhazix/khazix-skills (MIT)](https://github.com/KKKKhazix/khazix-skills/tree/main/khazix-writer)
-- SRC-085 [jiji262/humanizer-chinese (MIT)](https://github.com/jiji262/humanizer-chinese)
-- SRC-086 [taxueseek/plainspoken-writing (MIT)](https://github.com/taxueseek/plainspoken-writing)
-- SRC-087 [allenloves/de-ai-tone (CC-BY-SA-4.0)](https://github.com/allenloves/de-ai-tone)
+- SRC-042 [hardikpandya/stop-slop (MIT)](https://github.com/hardikpandya/stop-slop)
+- SRC-043 [worldwonderer/oh-story-claudecode (MIT)](https://github.com/worldwonderer/oh-story-claudecode)
+- SRC-044 [hylarucoder/ai-flavor-remover (未见明确许可)](https://github.com/hylarucoder/ai-flavor-remover)
+- SRC-045 [KKKKhazix/khazix-skills (MIT)](https://github.com/KKKKhazix/khazix-skills/tree/main/khazix-writer)
+- SRC-046 [jiji262/humanizer-chinese (MIT)](https://github.com/jiji262/humanizer-chinese)
+- SRC-047 [taxueseek/plainspoken-writing (MIT)](https://github.com/taxueseek/plainspoken-writing)
+- SRC-048 [allenloves/de-ai-tone (CC-BY-SA-4.0)](https://github.com/allenloves/de-ai-tone)

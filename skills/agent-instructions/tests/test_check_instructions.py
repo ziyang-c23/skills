@@ -853,7 +853,7 @@ class TestSelfDogfoodingAndContractSync(unittest.TestCase):
                 )
 
     def test_source_catalog_cases_routing_license_notice_and_openai_yaml(self) -> None:
-        # 1. references/sources.md: 30 sequential SRC-001..SRC-030, snapshot date, LICENSE/NOTICE text
+        # 1. references/sources.md: 68 sequential SRC-001..SRC-068, snapshot date, LICENSE/NOTICE text
         sources_path = SKILL_DIR / "references" / "sources.md"
         self.assertTrue(sources_path.is_file())
         sources_text = sources_path.read_text(encoding="utf-8")
@@ -862,7 +862,7 @@ class TestSelfDogfoodingAndContractSync(unittest.TestCase):
         self.assertIn("`NOTICE`", sources_text)
         self.assertNotIn("../", sources_text)
         src_ids = re.findall(r"^- (SRC-\d{3})\b", sources_text, flags=re.MULTILINE)
-        self.assertEqual(src_ids, [f"SRC-{i:03d}" for i in range(1, 31)])
+        self.assertEqual(src_ids, [f"SRC-{i:03d}" for i in range(1, 69)])
 
         # 2. references/cases.md: exists, zero ../, zero bare relative links
         cases_path = SKILL_DIR / "references" / "cases.md"

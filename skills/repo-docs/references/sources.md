@@ -1,41 +1,100 @@
-# 来源与许可目录
+# 资料来源
 
-本包原创部分按根目录 `LICENSE` 发布。直接改编与上游溯源见 SRC-023、SRC-024，版权与 MIT 许可全文见根目录 `NOTICE`。
-统一核验快照为 2026-12-25。未标版本的持续更新页面以该日为准。外链作品各自保留权利。
-前三组只作方法参考，未复制原文、模板或代码。未确认开放许可的材料仅供查证。项目实现和实测决定具体行为。
+2026-12-25 核验。除改编与上游外，各项仅作方法参考，许可标注针对所引正文。包内原创部分见 `LICENSE`，上游署名与许可全文见 `NOTICE`。
 
-## A · 工程文档信息架构与写法
+## 文档组织与维护
 
-- SRC-001 [Diátaxis Documentation Framework (Daniele Procida, 2017–2026)](https://diataxis.fr/) — CC BY-SA 4.0（核验仓库 `evildmp/diataxis-documentation-framework` `LICENSE.rst`）。支撑 `SKILL.md` 模式 A、`references/pages-and-ia.md`（Tutorial / How-to / Reference / Explanation 四象限分工与混合边界）、`assets/tutorial.md`、`assets/module-readme.md`。
-- SRC-002 [Google Developer Documentation Style Guide (Google)](https://developers.google.com/style) — CC BY 4.0（正文）/ Apache-2.0（代码示例）。支撑 `SKILL.md`（读者任务导向、关键警告贴近危险操作）、`references/pages-and-ia.md`（入口与结构组织）、`references/verification-and-sync.md`（命令与输出分离、脱敏样例）。
-- SRC-003 [Write the Docs: Software Documentation Guide (Write the Docs Community)](https://www.writethedocs.org/guide/) — CC BY-NC-SA 4.0（仅作方法参考）。支撑 `references/pages-and-ia.md`（从实际入口核查阅读路径、多包/混合仓页面维护与收缩）、`references/verification-and-sync.md`（随变更同步与人工抽核）。
-- SRC-004 [Write the Docs: Docs as Code (Write the Docs Community)](https://www.writethedocs.org/guide/docs-as-code/) — CC BY-NC-SA 4.0（仅作方法参考）。支撑 `SKILL.md` 模式 C（按差异追踪消费者、先改权威源再生成）、`references/verification-and-sync.md`（单源维护与自动检查器分工）、`scripts/doc_guard.py`。
-- SRC-005 [Docs Like Code (Anne Gentle, 1st ed. 2017 / 3rd ed. 2022)](https://www.docslikecode.com/) — Copyright Anne Gentle（正文未确认开放复用许可；站点主题模板 MIT 不覆盖书籍正文；仅作方法参考）。支撑 `references/verification-and-sync.md`（文档与代码同仓评审、按变更追踪文档漂移与发布前校验）。
-- SRC-006 [GitHub Flavored Markdown Spec (GitHub, 0.29-gfm)](https://github.github.com/gfm/) — CC BY-SA 4.0（基于 John MacFarlane CommonMark Spec）。支撑 `references/verification-and-sync.md`（检查器解析边界）、`scripts/doc_guard.py` 与 `tests/test_doc_guard.py`（围栏代码块、HTML 注释、行内链接与标题语法，平台锚点仅作近似匹配）。
+- SRC-001 [Diátaxis (Daniele Procida, CC BY-SA 4.0)](https://diataxis.fr/)
+- SRC-002 [Google Developer Documentation Style Guide (CC BY 4.0)](https://developers.google.com/style)
+- SRC-003 [Software Documentation Guide (Write the Docs, CC BY-NC-SA 4.0)](https://www.writethedocs.org/guide/)
+- SRC-004 [Docs as Code (Write the Docs, CC BY-NC-SA 4.0)](https://www.writethedocs.org/guide/docs-as-code/)
+- SRC-005 [Docs Like Code (Anne Gentle, 第三版, 2022, 仅作参考)](https://www.docslikecode.com/)
+- SRC-006 [GitHub Flavored Markdown Spec (GitHub, 0.29-gfm, 2019, CC BY-SA 4.0)](https://github.github.com/gfm/)
+- SRC-007 [The Compass (Diátaxis, Daniele Procida, CC BY-SA 4.0)](https://diataxis.fr/compass/)
+- SRC-008 [Documentation Best Practices (Google, CC BY 3.0)](https://google.github.io/styleguide/docguide/best_practices.html)
+- SRC-009 [How Stripe builds interactive docs with Markdoc (Ryan Paul, Stripe, 2022, 仅作参考)](https://stripe.dev/blog/markdoc)
 
-## B · 代码注释、契约与诊断文案
+## 写作与贡献指南
 
-- SRC-007 [Google C++ Style Guide — Comments (Google)](https://google.github.io/styleguide/cppguide.html#comments) — CC BY 3.0（核验 `google/styleguide` `LICENSE`）。支撑 `SKILL.md` 模式 B（实现注释保留不变量、反直觉理由与误用后果，删除纯复述）、`references/comments-and-residue.md`（接口注释与实现注释分工、所有权与生命周期）。
-- SRC-008 [Google Python Style Guide — Comments and Docstrings (Google)](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings) — CC BY 3.0（核验 `google/styleguide` `LICENSE`）。支撑 `references/comments-and-residue.md`（公共说明首句直述行为、参数/返回/异常契约与调用约束）。
-- SRC-009 [Rust API Guidelines — Documentation (The Rust Project Developers, 2017–2025)](https://rust-lang.github.io/api-guidelines/documentation.html) — Apache-2.0 OR MIT（核验 `rust-lang/api-guidelines` `LICENSE-APACHE` 与 `LICENSE-MIT`）。支撑 `references/comments-and-residue.md`（前置条件、异常/panic、副作用、所有权与文档测试保护）、`assets/module-readme.md`（最小用例与调用约束）。
-- SRC-010 [The Rustdoc Book (The Rust Project Contributors)](https://doc.rust-lang.org/rustdoc/) — Apache-2.0 OR MIT（核验 `rust-lang/rust` `COPYRIGHT`）。支撑 `references/comments-and-residue.md`（保护文档测试与注释语法边界）、`references/verification-and-sync.md`（源码内联定义作为派生文档的权威源）。
-- SRC-011 [PEP 257 — Docstring Conventions (David Goodger & Guido van Rossum, 2001)](https://peps.python.org/pep-0257/) — Public Domain。支撑 `references/comments-and-residue.md`（公共说明首句简明祈使描述行为与副作用，不复述类型与签名）。
-- SRC-012 [numpydoc Style Guide (Stefan van der Walt, Pauli Virtanen & NumPy Community, 2008–2026)](https://numpydoc.readthedocs.io/en/latest/format.html) — BSD-2-Clause（核验 `numpy/numpydoc` `LICENSE.txt`）。支撑 `references/comments-and-residue.md`（结构化接口契约分段及行为契约与非契约元数据的边界）。
-- SRC-013 [TSDoc Specification (Microsoft)](https://tsdoc.org/) — MIT（核验 `microsoft/tsdoc` `LICENSE`）。支撑 `SKILL.md` 模式 B 与 `references/comments-and-residue.md`（只补类型系统无法表达的语义限制，保护标签、参数名与工具解析语法）。
-- SRC-014 [JSDoc 3 Documentation (Michael Mathews & JSDoc Contributors)](https://jsdoc.app/) — CC BY-SA 3.0（文档站点 `jsdoc/jsdoc.github.io`）/ Apache-2.0（工具源码 `jsdoc/jsdoc`）。支撑 `SKILL.md` 模式 B 与 `references/comments-and-residue.md`（沿用项目标签约定，明示异常、回调生命周期与返回差异）。
-- SRC-015 [Command Line Interface Guidelines (Aanand Prasad, Ben Firshman, Carl Tashian & Eva Parish, 2020–2026)](https://clig.dev/) — CC BY-SA 4.0（核验 `cli-guidelines/cli-guidelines` `LICENSE`）。支撑 `SKILL.md` 模式 B、`references/comments-and-residue.md`（“可见字符串”：退出码、输出流、可解析格式、管道消费者兼容与可行下一步）、`references/upgrades-and-postmortems.md`（CLI 选项与退出码兼容面）。
-- SRC-016 [Google Technical Writing: Error Messages (Google)](https://developers.google.com/tech-writing/error-messages) — CC BY 4.0（正文）/ Apache-2.0（代码示例）。支撑 `references/comments-and-residue.md`（“可见字符串”：写明失败对象、违反规则与确定可行的修正，不凭猜测建议重试，不泄露敏感值）。
-- SRC-017 [RFC 2119 — Key words for use in RFCs to Indicate Requirement Levels (Scott Bradner, IETF BCP 14, 1997)](https://www.rfc-editor.org/rfc/rfc2119) — IETF RFC（unlimited distribution；受 IETF Trust / BCP 78 约束）。支撑 `references/comments-and-residue.md`（“义务与确定性”：必须/建议/可以/可能严格区分，保留合法标准号引用）、`tests/test_doc_guard.py`（`test_advisory` 保留例）。
+- SRC-010 [Procedures (Google, CC BY 4.0)](https://developers.google.com/style/procedures)
+- SRC-011 [Technical Writing Courses (Google, CC BY 4.0)](https://developers.google.com/tech-writing)
+- SRC-012 [Microsoft Writing Style Guide (CC BY 4.0)](https://learn.microsoft.com/en-us/style-guide/welcome/)
+- SRC-013 [GitLab Documentation Style Guide (CC BY-SA 4.0)](https://docs.gitlab.com/development/documentation/styleguide/)
+- SRC-014 [Kubernetes Documentation Style Guide (CC BY 4.0)](https://kubernetes.io/docs/contribute/style/style-guide/)
+- SRC-015 [Kubernetes Documentation Content Guide (CC BY 4.0)](https://kubernetes.io/docs/contribute/style/content-guide/)
+- SRC-016 [Writing Guidelines (MDN Web Docs, CC BY-SA 2.5)](https://developer.mozilla.org/en-US/docs/MDN/Writing_guidelines)
+- SRC-017 [Writing Documentation (Django, BSD-3-Clause)](https://docs.djangoproject.com/en/stable/internals/contributing/writing-documentation/)
+- SRC-018 [Documentation (Python Developer’s Guide, CC0-1.0)](https://devguide.python.org/documentation/)
 
-## C · 实验复现、升级指南与事故复盘
+## 仓库入口与架构说明
 
-- SRC-018 [Improving Reproducibility in Machine Learning Research: A Report from the NeurIPS 2019 Reproducibility Program (Joelle Pineau et al., JMLR Vol. 22, No. 164, 2021)](https://jmlr.org/papers/v22/20-303.html) — CC BY 4.0。支撑 `references/experiments.md`（可证伪问题、运行条件/随机源/重复次数/数据划分、完整失败分母及原始观测与汇总分离）。
-- SRC-019 [NeurIPS Paper Checklist Guidelines (NeurIPS Organizing Committee, 2023–2026)](https://neurips.cc/public/guides/PaperChecklist) — Copyright NeurIPS Organizing Committee（页面未声明开放许可，仅作方法参考）。支撑 `references/experiments.md`（误差条与波动口径、统计检验前提、局限性与负结果披露、计算资源与受限数据访问边界）。
-- SRC-020 [Keep a Changelog 1.1.0 (Olivier Lacan, 2014–2026)](https://keepachangelog.com/en/1.1.0/) — MIT（核验 `olivierlacan/keep-a-changelog` `LICENSE`）。支撑 `references/upgrades-and-postmortems.md`（面向人类读者的版本变更分级、弃用警告、破坏性变更与未发布草稿归并）。
-- SRC-021 [Semantic Versioning 2.0.0 (Tom Preston-Werner, 2013)](https://semver.org/spec/v2.0.0.html) — CC BY 3.0。支撑 `references/upgrades-and-postmortems.md`（公开兼容契约边界、破坏性变更与相邻受支持升级区间）、`assets/upgrade-guide.md`（起始版本到目标版本的迁移核对）。
-- SRC-022 [Google SRE Book Ch. 15: Postmortem Culture — Learning from Failure (John Lunney & Sue Lueder, O'Reilly / Google, 2016)](https://sre.google/sre-book/postmortem-culture/) — CC BY-NC-ND 4.0（仅作方法参考）。支撑 `references/upgrades-and-postmortems.md`（“复盘只写有证据的因果”：无责文化、统一时区时间线、事实与推断分离、防检恢可验证行动项）、`assets/postmortem.md`。
+- SRC-019 [About the Repository README File (GitHub, CC BY 4.0)](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes)
+- SRC-020 [Make a README (Danny Guo, 2017, MIT)](https://www.makeareadme.com/)
+- SRC-021 [Standard README (Richard Littauer, MIT)](https://github.com/RichardLitt/standard-readme)
+- SRC-022 [The C4 Model for Visualising Software Architecture (Simon Brown, CC BY 4.0)](https://c4model.com/)
+- SRC-023 [arc42 Architecture Documentation Template (Gernot Starke & Peter Hruschka, CC BY-SA 4.0)](https://docs.arc42.org/home/)
 
-## D · 改编与上游溯源
+## 接口与实现注释
 
-- SRC-023 [WncFht/agent-maintenance (`maintain-docs` & `maintain-prose`, commit `527af880f6feb0e352cae42b2c7601dc443b2b70`, 2026-10-29)](https://github.com/WncFht/agent-maintenance/tree/527af880f6feb0e352cae42b2c7601dc443b2b70) — MIT（`Copyright (c) 2026 DeepSeek`，已核验根 `LICENSE` 与 `来源与取舍.md`）。本包直接改编上游：支撑 `SKILL.md`（三模式整合框架原型）、`references/pages-and-ia.md`、`references/comments-and-residue.md`、`references/experiments.md`、`references/upgrades-and-postmortems.md`、`references/verification-and-sync.md` 及 4 份 `assets/*.md` 骨架。
-- SRC-024 [deepseek-ai/deepseek-harness (`docs/AGENTS.md`, `dsh-doc`, `dsh-prose-standard`, `dsh-create-upgrade-guide`, pinned commit `571902028a75c64c1d767f4ae5fd099485f0ddf0`, 2026)](https://github.com/deepseek-ai/deepseek-harness/tree/571902028a75c64c1d767f4ae5fd099485f0ddf0) — MIT（`Copyright (c) 2026 DeepSeek`）。`WncFht/agent-maintenance` 规则原始上游：奠定“一项事实一个权威归属（one home per fact）”、文档层级与篇幅预算、注释契约守恒、思维链残留清理及外部破坏性变更升级指南核心方法论。
+- SRC-024 [Google C++ Style Guide — Comments (CC BY 3.0)](https://google.github.io/styleguide/cppguide.html#comments)
+- SRC-025 [Google Python Style Guide — Comments and Docstrings (CC BY 3.0)](https://google.github.io/styleguide/pyguide.html#38-comments-and-docstrings)
+- SRC-026 [Google TypeScript Style Guide — Comments and Documentation (CC BY 3.0)](https://google.github.io/styleguide/tsguide.html#comments-and-documentation)
+- SRC-027 [Google Go Style Decisions — Commentary (CC BY 3.0)](https://google.github.io/styleguide/go/decisions#commentary)
+- SRC-028 [What to Look For in a Code Review — Comments (Google, CC BY 3.0)](https://google.github.io/eng-practices/review/reviewer/looking-for.html#comments)
+- SRC-029 [A Philosophy of Software Design (John Ousterhout, 第二版, 2021, 仅核书目)](https://web.stanford.edu/~ouster/cgi-bin/book.php)
+- SRC-030 [Linux Kernel Coding Style — Commenting (GPL-2.0)](https://docs.kernel.org/process/coding-style.html#commenting)
+- SRC-031 [Effective Go — Commentary (Go Authors, CC BY 4.0)](https://go.dev/doc/effective_go#commentary)
+- SRC-032 [Rust API Guidelines — Documentation (MIT OR Apache-2.0)](https://rust-lang.github.io/api-guidelines/documentation.html)
+- SRC-033 [The Rustdoc Book (Rust Project, MIT OR Apache-2.0)](https://doc.rust-lang.org/rustdoc/)
+
+## 文档生成与接口契约
+
+- SRC-034 [PEP 257 — Docstring Conventions (Goodger & van Rossum, 2001, 公有领域)](https://peps.python.org/pep-0257/)
+- SRC-035 [PEP 287 — reStructuredText Docstring Format (Goodger, 2002, 公有领域)](https://peps.python.org/pep-0287/)
+- SRC-036 [numpydoc Style Guide (NumPy, BSD-2-Clause)](https://numpydoc.readthedocs.io/en/latest/format.html)
+- SRC-037 [Sphinx Documentation (Sphinx Team, BSD-2-Clause)](https://www.sphinx-doc.org/en/master/)
+- SRC-038 [TSDoc Specification (Microsoft, MIT)](https://tsdoc.org/)
+- SRC-039 [JSDoc 3 Documentation (JSDoc Contributors, CC BY-SA 3.0)](https://jsdoc.app/)
+- SRC-040 [OpenAPI Specification 3.1.1 (OpenAPI Initiative, 2024, Apache-2.0)](https://spec.openapis.org/oas/v3.1.1.html)
+- SRC-041 [JSON Schema Core 2020-12 (Wright et al., 2022, 仅作参考)](https://json-schema.org/draft/2020-12/json-schema-core)
+
+## 诊断与可见文案
+
+- SRC-042 [Command Line Interface Guidelines (Prasad et al., CC BY-SA 4.0)](https://clig.dev/)
+- SRC-043 [Error Messages (Google Technical Writing, CC BY 4.0)](https://developers.google.com/tech-writing/error-messages)
+- SRC-044 [AIP-193 — Errors (Google, CC BY 4.0)](https://google.aip.dev/193)
+- SRC-045 [RFC 9457 — Problem Details for HTTP APIs (IETF, 2023, BCP 78)](https://www.rfc-editor.org/rfc/rfc9457)
+- SRC-046 [API Reference — Errors (Stripe, 仅作参考)](https://docs.stripe.com/api/errors)
+- SRC-047 [Accessible Name and Description Computation 1.2 (W3C, 工作草案)](https://www.w3.org/TR/accname-1.2/)
+- SRC-048 [RFC 2119 — Key Words for Use in RFCs to Indicate Requirement Levels (IETF, 1997, BCP 78)](https://www.rfc-editor.org/rfc/rfc2119)
+
+## 实验复现
+
+- SRC-049 [Paper Checklist Guidelines (NeurIPS, 仅作参考)](https://neurips.cc/public/guides/PaperChecklist)
+- SRC-050 [Improving Reproducibility in Machine Learning Research (Pineau et al., JMLR, 2021, CC BY 4.0)](https://jmlr.org/papers/v22/20-303.html)
+- SRC-051 [Datasheets for Datasets (Gebru et al., CACM, 2021, 仅核书目)](https://api.crossref.org/works/10.1145/3458723)
+- SRC-052 [Model Cards for Model Reporting (Mitchell et al., FAT*, 2019, 仅核书目)](https://api.crossref.org/works/10.1145/3287560.3287596)
+- SRC-053 [Guide for Reproducible Research (The Turing Way, CC BY 4.0)](https://book.the-turing-way.org/reproducible-research/)
+- SRC-054 [NeurIPS 2019 Reproducibility Challenge (ReproML, 2019, 仅作参考)](https://reproml.org/neurips2019/)
+- SRC-055 [Ten Simple Rules for Reproducible Computational Research (Sandve et al., PLOS Computational Biology, 2013, CC BY)](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1003285)
+
+## 版本与迁移
+
+- SRC-056 [Semantic Versioning 2.0.0 (Tom Preston-Werner, 2013, CC BY 3.0)](https://semver.org/)
+- SRC-057 [Keep a Changelog 1.1.0 (Olivier Lacan, 仓库 MIT)](https://keepachangelog.com/en/1.1.0/)
+- SRC-058 [Conventional Commits 1.0.0 (CC BY 3.0)](https://www.conventionalcommits.org/en/v1.0.0/)
+- SRC-059 [Kubernetes Deprecation Policy (CC BY 4.0)](https://kubernetes.io/docs/reference/using-api/deprecation-policy/)
+- SRC-060 [PEP 387 — Backwards Compatibility Policy (Python, 公有领域)](https://peps.python.org/pep-0387/)
+- SRC-061 [RFC 1122 — Language SemVer (Rust, 仅作参考)](https://rust-lang.github.io/rfcs/1122-language-semver.html)
+
+## 事故复盘
+
+- SRC-062 [Postmortem Culture — Learning from Failure (Google SRE Book, 第 15 章, 2016, CC BY-NC-ND 4.0)](https://sre.google/sre-book/postmortem-culture/)
+- SRC-063 [Postmortem Culture — Learning from Failure (Google SRE Workbook, 第 10 章, CC BY-NC-ND 4.0)](https://sre.google/workbook/postmortem-culture/)
+- SRC-064 [Postmortem Best Practices (PagerDuty, Apache-2.0)](https://postmortems.pagerduty.com/)
+- SRC-065 [A Guide to the Incident Postmortem Process (Atlassian, 仅作参考)](https://www.atlassian.com/incident-management/postmortem/templates)
+
+## 改编与上游
+
+- SRC-066 [WncFht/agent-maintenance (maintain-docs、maintain-prose, 2026, MIT, 直接改编)](https://github.com/WncFht/agent-maintenance/tree/527af880f6feb0e352cae42b2c7601dc443b2b70)
+- SRC-067 [deepseek-ai/deepseek-harness (2026, MIT, 上游溯源)](https://github.com/deepseek-ai/deepseek-harness/tree/571902028a75c64c1d767f4ae5fd099485f0ddf0)

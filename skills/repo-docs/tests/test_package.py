@@ -13,6 +13,7 @@ import tempfile
 import unittest
 
 PACKAGE = Path(__file__).resolve().parents[1]
+SOURCE_COUNT = 67
 SCRIPT = Path("scripts/doc_guard.py")
 SPEC = importlib.util.spec_from_file_location("doc_guard", PACKAGE / SCRIPT)
 guard = importlib.util.module_from_spec(SPEC)
@@ -77,10 +78,18 @@ class PackageTests(unittest.TestCase):
         self.assertIn("2026-12-25", source)
         entries = [line for line in source.splitlines() if line.startswith("- SRC-")]
         ids = [line.split()[1] for line in entries]
-        self.assertEqual(ids, [f"SRC-{n:03}" for n in range(1, 25)])
+        self.assertEqual(ids, [f"SRC-{n:03}" for n in range(1, SOURCE_COUNT + 1)])
+        urls = set()
         for line in entries:
-            self.assertEqual(len(guard.parse(line)[1]), 1)
-            self.assertRegex(line, r"\) — (CC BY|Copyright|MIT|Apache|BSD|Public Domain|IETF RFC)")
+            self.assertRegex(line, r"^- SRC-\d{3} \[[^\]]+ \([^)]+\)\]\(https://\S+\)$")
+            self.assertRegex(line.split("](")[0], (
+                r"CC BY|CC0|MIT|Apache-|BSD-|GPL-|BCP 78|公有领域|仅作参考|仅核书目|工作草案"
+            ))
+            links = guard.parse(line)[1]
+            self.assertEqual(len(links), 1)
+            url = links[0][1]
+            self.assertNotIn(url, urls)
+            urls.add(url)
         for path in PACKAGE.rglob("*.md"):
             used = set(re.findall(r"SRC-\d+", path.read_text(encoding="utf-8")))
             self.assertFalse(used - set(ids), path)
@@ -126,6 +135,6 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(result["scanned"], sum(p.suffix in suffixes for p in root.rglob("*")))
                 if command == "links":
                     self.assertFalse(result["findings"])
-                    self.assertEqual(result["skipped_external"], 24)
+                    self.assertEqual(result["skipped_external"], SOURCE_COUNT)
                 if command == "residue":
                     self.assertTrue(all(i["advisory_only"] for i in result["findings"]))

@@ -1,54 +1,112 @@
 # 权威来源与工程先例
 
-本技能为 100% 独立的单技能包，本账本集中记录本技能依赖的一手开放标准、宿主机制文档、关键实证研究与开源工程先例。原创正文、规则体系、零依赖静态检查脚本与离线测试依本目录 `LICENSE`（MIT）发布；上游前身方法归属与完整上游 MIT 许可声明见本目录 `NOTICE`。
+本技能为独立单技能包，原创正文、规则体系、零依赖静态检查脚本与离线测试依本目录 `LICENSE`（MIT）发布，上游前身方法归属与完整 MIT 声明见 `NOTICE`。链接所指作品保留各自权利。
 
-- **在线核验快照日期**：`2026-12-25`。全表在本技能内从 `SRC-001` 起独立连续编号，外链仅作查证原文之用，所指作品保留各自权利。
-- **许可标注口径**：“未确认”表示该官方网页或技术博客未核得开放再分发许可，本技能仅引用客观事实与方法论，未复制原文、模板或代码；仓库许可仅覆盖其声明范围；arXiv 默认分发许可仅授予 arXiv 平台分发权，不等同于 CC 开放许可。
-- **版本与实证边界**：宿主行为随客户端版本演进，未在公开文档中稳定固化的版本号与上限值须按 `references/project-scope-and-hosts.md` 的 6 项冒烟自检在目标环境实测确认；实证论文的数值限于各自评测集，不可外推为通用硬阈值。
+按 `2026-12-25` 资料快照连续编号列出原始链接。未声明开放许可的官方网页与技术博客、CC BY-NC-SA 4.0（`SRC-029`、`SRC-031`）、arXiv 默认非独占分发预印本及含 GPL-3.0 仓库（`SRC-025`）均仅作客观事实与方法参考，未复制原文、模板或代码；宿主行为随版本演进，实证论文结论限于各自样本与实验设定。
 
 ## A. 官方规范与宿主机制
 
-核对打包字段、跨宿主发现规则与确定性门禁机制时查阅；部署前以本机实装宿主行为为准。
+### 开放标准与基金会治理
 
-- SRC-001 [Agent Skills Specification](https://agentskills.io/specification) — Agentic AI Foundation（AAIF / Linux Foundation，Anthropic 于 2026-10-22 捐赠；参考仓库 `agentskills/agentskills`）｜代码与规范 Apache-2.0，非规范文档 CC BY 4.0（依 `GOVERNANCE.md`）｜支撑 `SKILL.md` 路径 C、`references/skill-packaging-and-routing.md`（6 字段便携核、`name`/`description` 约束、可移植性悬崖、三层渐进披露）与 `scripts/check_instructions.py`（`FM-*`/`PKG-*`）。
-- SRC-002 [AGENTS.md Open Format](https://agents.md/) — Agentic AI Foundation（AAIF / Linux Foundation；规范仓库 `agentsmd/agents.md`）｜MIT（站点与规范仓库）｜支撑 `SKILL.md` 路径 B、`references/project-scope-and-hosts.md`（Core–Adapter 单一正本架构与跨宿主纯 Markdown 入口公约）。
-- SRC-003 [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) — Anthropic Engineering（2025-09-29）｜未确认（官方专有博客，仅引事实）｜支撑 `SKILL.md` 冲突仲裁顺序与极简原则、`references/controls-and-pathologies.md`（上下文注意力预算与按需加载）。
-- SRC-004 [Equipping agents for the real world with Agent Skills](https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills) — Barry Zhang, Keith Lazuka, Mahesh Murag / Anthropic（2025-10-16）｜未确认（官方专有博客，仅引事实）｜支撑 `references/skill-packaging-and-routing.md`（文件系统目录化技能包、Tier 1/2/3 三层披露与脚本外包模型）。
-- SRC-005 [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) — Anthropic / Claude Platform Docs（2025–2026）｜未确认（官方专有文档，仅引事实）｜支撑 `references/skill-packaging-and-routing.md`（单跳引用、精简写作、`description` 触发写法与脚本运行契约）、`references/controls-and-pathologies.md`（Plan-Validate-Execute）。
-- SRC-006 [Improving skill-creator: Test, measure, and refine Agent Skills](https://claude.com/resources/articles/improving-skill-creator-test-measure-and-refine-agent-skills) — Anthropic / Claude Blog（2026-03-03）｜未确认（官方专有博客，仅引事实）｜支撑 `references/verification-and-ablation.md`（60/40 防过拟合触发调优、A/B 基准对比与 Capability Uplift / Encoded Preference 双分型生命周期）。
-- SRC-007 [How Claude remembers your project](https://code.claude.com/docs/en/memory) — Anthropic / Claude Code Docs（2025–2026）｜未确认（官方专有文档，仅引事实）｜支撑 `references/project-scope-and-hosts.md`（`CLAUDE.md` 祖先链串联、`@import` 全量展开、`.claude/rules/` `paths:` 规则、`CLAUDE.local.md` 隔离与约 200 行推荐线；具体补丁版本差异须本机实测复核）。
-- SRC-008 [Extend Claude with skills](https://code.claude.com/docs/en/skills) — Anthropic / Claude Code Docs（2025–2026）｜未确认（官方专有文档，仅引事实）｜支撑 `references/skill-packaging-and-routing.md`（Claude Code 专有扩展纠偏：`allowed-tools` 非禁用白名单、`context: fork` 隔离语义、`disable-model-invocation` 显式调用、目录预算与压缩截断顺序）。
-- SRC-009 [Hooks reference](https://code.claude.com/docs/en/hooks) — Anthropic / Claude Code Docs（2025–2026）｜未确认（官方专有文档，仅引事实）｜支撑 `SKILL.md`（Hook/CI 门禁保存即改变后续会话所需权限为 `Activate`）、`references/controls-and-pathologies.md`（C2 生命周期 Hook 确定性拦截替代纯文本叮嘱）。
-- SRC-010 [Custom instructions with AGENTS.md](https://developers.openai.com/codex/guides/agents-md/) — OpenAI Codex Docs（2025–2026；配套开源客户端 `openai/codex` 为 Apache-2.0）｜文档未确认（仅引事实）｜支撑 `references/project-scope-and-hosts.md`（Codex 全局层 + 根到 CWD 累积链、`AGENTS.override.md` 同层整文件替代、`project_doc_fallback_filenames`、`project_doc_max_bytes` 32 KiB 共享预算与空 override 陷阱）。
-- SRC-011 [Harness engineering: leveraging Codex in an agent-first world](https://openai.com/index/harness-engineering/) — Ryan Lopopolo / OpenAI（2026-02-11）｜未确认（官方工程文章，仅引事实）｜支撑 `references/project-scope-and-hosts.md`（`AGENTS.md` 作极简导航地图而非全量手册）、`references/controls-and-pathologies.md`（C1/C2 优先，将高频失败棘轮式沉淀为自动化门禁与反馈闭环）。
-- SRC-012 [Cursor Docs: Rules](https://cursor.com/docs/context/rules) — Cursor / Anysphere（2025–2026）｜未确认（官方专有文档，仅引事实）｜支撑 `references/project-scope-and-hosts.md`（`.cursor/rules/*.mdc` 四态加载映射、`AGENTS.md` 原生支持、旧 `.cursorrules` 弃用及避免双写重复）。
-- SRC-013 [OpenCode Rules](https://opencode.ai/docs/rules/) — Anomaly Innovations（`anomalyco/opencode`，2025–2026）｜代码仓库 MIT，文档站未单列许可（仅引事实）｜支撑 `references/project-scope-and-hosts.md`（六宿主矩阵中 OpenCode 的全局与向上遍历 `AGENTS.md` 机制及技能目录兼容）。
+- SRC-001 [Agent Skills Specification (Agentic AI Foundation / Linux Foundation, 2025–2026, Apache-2.0 / CC BY 4.0)](https://agentskills.io/specification)
+- SRC-002 [agentskills/agentskills — skills-ref (Agentic AI Foundation, 2025–2026, Apache-2.0 / CC BY 4.0)](https://github.com/agentskills/agentskills/tree/main/skills-ref)
+- SRC-003 [Agentic AI Foundation Announces Four New Projects: Agent Skills, Open Responses, OpenEnv, and OpenSandbox (AAIF, 2026-10-22, 未声明开放许可)](https://aaif.io/news/agentic-ai-foundation-announces-four-new-projects)
+- SRC-004 [AGENTS.md Open Format (Agentic AI Foundation / Linux Foundation, 2025–2026, MIT)](https://agents.md/)
 
-> **宿主文档漂移注记（2026-12-25 核验）**：原 Windsurf 规则与记忆文档路径（`docs.windsurf.com/windsurf/cascade/memories`）已重定向至 Devin 文档站（`docs.devin.ai/desktop/cascade/memories`，未确认许可）；Antigravity / Orca 运行时截断阈值与 Claude Code 特定补丁号行为均属版本敏感实现细节，未列为外部静态条款，请以实装冒烟验证为准。
+### Anthropic 官方文档与工程指南
+
+- SRC-005 [Building effective AI agents (Anthropic, 2024-12-19, 未声明开放许可)](https://www.anthropic.com/research/building-effective-agents)
+- SRC-006 [Effective context engineering for AI agents (Anthropic, 2025-09-29, 未声明开放许可)](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
+- SRC-007 [Equipping agents with Agent Skills (Barry Zhang, Keith Lazuka, Mahesh Murag / Anthropic, 2025-10-16, 未声明开放许可)](https://www.anthropic.com/research/equipping-agents-for-the-real-world-with-agent-skills)
+- SRC-008 [Skill authoring best practices (Anthropic / Claude Platform Docs, 2025–2026, 未声明开放许可)](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)
+- SRC-009 [Improving skill-creator: Test, measure, and refine Agent Skills (Anthropic / Claude Blog, 2026-03-03, 未声明开放许可)](https://claude.com/resources/articles/improving-skill-creator-test-measure-and-refine-agent-skills)
+- SRC-010 [How Claude remembers your project (Anthropic / Claude Code Docs, 2025–2026, 未声明开放许可)](https://code.claude.com/docs/en/memory)
+- SRC-011 [Extend Claude with skills (Anthropic / Claude Code Docs, 2025–2026, 未声明开放许可)](https://code.claude.com/docs/en/skills)
+- SRC-012 [Hooks reference (Anthropic / Claude Code Docs, 2025–2026, 未声明开放许可)](https://code.claude.com/docs/en/hooks)
+- SRC-013 [Configure permissions (Anthropic / Claude Code Docs, 2025–2026, 未声明开放许可)](https://code.claude.com/docs/en/permissions)
+
+### OpenAI 官方规范与工程指南
+
+- SRC-014 [Custom instructions with AGENTS.md (OpenAI / ChatGPT Learn, 2025–2026, 文档未声明开放许可，配套客户端 Apache-2.0)](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+- SRC-015 [Build skills (OpenAI / ChatGPT Learn, 2025–2026, 未声明开放许可)](https://learn.chatgpt.com/docs/build-skills)
+- SRC-016 [Harness engineering: leveraging Codex in an agent-first world (Ryan Lopopolo / OpenAI, 2026-02-11, 未声明开放许可)](https://openai.com/index/harness-engineering/)
+- SRC-017 [OpenAI Model Spec (OpenAI, 2026-10-29, CC0-1.0)](https://model-spec.openai.com/)
+
+### 多宿主生态官方规则与技能文档
+
+- SRC-018 [Rules — Grok Build，原 Cursor Rules (SpaceXSI / Grok Build Docs, 2025–2026, 未声明开放许可)](https://docs.grok.com/build/agents-window/rules)
+- SRC-019 [Devin Local Customizations，原 Windsurf Rules 迁移页 (Cognition / Devin Docs, 2025–2026, 未声明开放许可)](https://docs.devin.ai/desktop/devin-local/customizations)
+- SRC-020 [Adding repository custom instructions for GitHub Copilot (GitHub Docs, 2025–2026, CC BY 4.0)](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/add-custom-instructions/add-repository-instructions)
+- SRC-021 [Provide context with GEMINI.md files (Google / Gemini CLI Docs, 2025–2026, Apache-2.0)](https://geminicli.com/docs/cli/gemini-md/)
+- SRC-022 [OpenCode Instructions，原 OpenCode Rules (Anomaly Innovations, 2025–2026, 仓库 MIT，文档未单列许可)](https://opencode.ai/docs/instructions/)
+- SRC-023 [Specifying coding conventions (Aider, 2024–2026, Apache-2.0)](https://aider.chat/docs/usage/conventions.html)
+- SRC-024 [Cline Rules (Cline, 2025–2026, Apache-2.0)](https://docs.cline.bot/customization/cline-rules)
+- SRC-025 [Agent Instructions (Zed Industries, 2025–2026, 客户端含 GPL-3.0 / Apache-2.0，仅作方法参考)](https://zed.dev/docs/ai/instructions)
+- SRC-026 [Guidelines and memory (JetBrains Junie, 2025–2026, 未声明开放许可)](https://junie.jetbrains.com/docs/guidelines-and-memory.html)
 
 ## B. 关键实证研究
 
-设计路由评测、消融对照与篇幅取舍时查阅；区分“研究观察”与“设计选择”，不把单一评测集数字当成跨场景硬阈值。
+### 上下文长度与注意力退化
 
-- SRC-014 [Lost in the Middle: How Language Models Use Long Contexts](https://aclanthology.org/2024.tacl-1.9/) — Nelson F. Liu, Kevin Lin, John Hewitt, Ashwin Paranjape, Michele Bevilacqua, Fabio Petroni, Percy Liang（*TACL* 2024, Vol. 12, pp. 157–173；预印本 `arXiv:2307.03172`）｜CC BY 4.0（ACL Anthology）｜支撑 `SKILL.md` 核心边界与权限表置顶、`references/skill-packaging-and-routing.md`（首部优先写作顺序）、`references/controls-and-pathologies.md`（避免关键约束埋入长文中段）。
-- SRC-015 [The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions](https://arxiv.org/abs/2404.13208) — Eric Wallace, Kai Xiao, Reimar Leike, Lilian Weng, Johannes Heidecke, Alex Beutel / OpenAI（2024-04-19）｜arXiv non-exclusive distribution｜支撑 `SKILL.md` 外部与待审文本即数据约束、`references/controls-and-pathologies.md`（外部文本、日志与待审指令一律视为不可信纯数据及防提示词注入边界）。
-- SRC-016 [Control Illusion: The Failure of Instruction Hierarchies in Large Language Models](https://arxiv.org/abs/2502.15851) — Yilin Geng 等（2025-02-21；v4 2025-12-04）｜CC BY 4.0｜支撑 `references/controls-and-pathologies.md`（“语气与新旧不胜于出处”，仅靠自然语言指令层级或强调词存在控制幻觉，高后果防护须由 C1/C2 确定性机制与审批闸门承接）。
-- SRC-017 [How Many Instructions Can LLMs Follow at Once? (IFScale)](https://arxiv.org/abs/2507.11538) — Daniel Jaroslawicz, Brendan Whiting, Parth Shah, Karime Maamari / Distyl AI（2025-07-15）｜论文 CC BY-NC-SA 4.0（以 arXiv 页面为准），开源代码 MIT｜支撑 `SKILL.md` 篇幅极简与核心约束置顶、`references/verification-and-ablation.md`（实证表：高密度指令退化曲线与首部偏置，不外推通用行数上限）。
-- SRC-018 [Agent READMEs: An Empirical Study of Context Files for Agentic Coding](https://arxiv.org/abs/2511.12884) — Worawalan Chatlatanagulchai, Hao Li, Yutaro Kashiwa 等（2025-11）｜CC BY 4.0｜支撑 `references/project-scope-and-hosts.md`（2,303 份上下文文件呈配置代码式高频增量演化，须建立刷新规范）、`references/controls-and-pathologies.md`（真实仓库普遍重功能流程而漏安全与非功能护栏，审计按“放宽权限、丢失保护”优先）。
-- SRC-019 [On the Impact of AGENTS.md Files on the Efficiency of AI Coding Agents](https://arxiv.org/abs/2601.20404) — Jai Lal Lulla, Seyedmoein Mohsenimofidi, Matthias Galster, Jie M. Zhang, Sebastian Baltes, Christoph Treude（2026-01）｜arXiv non-exclusive distribution｜支撑 `references/project-scope-and-hosts.md` 与 `references/verification-and-ablation.md`（10 仓 124 PR 样本中观察到耗时与输出 token 下降，与 `SRC-021` 互为对照，说明指令收益取决于精简度与任务匹配度，须做 L2 消融）。
-- SRC-020 [AGENTS.md outperforms skills in our agent evals](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals) — Jude Gao / Vercel（2026-01-27）｜未确认（企业工程博客，仅引事实）｜支撑 `references/skill-packaging-and-routing.md`（常驻上下文税与动态技能漏触发风险的四向载体选型权衡）、`references/verification-and-ablation.md`（实证表：拆分观测可见→选中→读取→完成，明确 8 KB/100% 限于该评测集）。
-- SRC-021 [Evaluating AGENTS.md: Are Repository-Level Context Files Helpful for Coding Agents?](https://arxiv.org/abs/2602.11988) — Thibaud Gloaguen, Niels Mündler, Mark Niklas Müller, Veselin Raychev, Martin Vechev / ETH Zurich（2026-02-12）｜CC BY 4.0｜支撑 `references/project-scope-and-hosts.md`（冷启动最小首稿、剔除可现场查到的仓库概览、不盲信自动生成物）、`references/verification-and-ablation.md`（实证表：冗余上下文平均增耗 >20% 推理成本且过度规定易反噬，同时不据此一刀切撤销有效人工约束）。
-- SRC-022 [SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks](https://arxiv.org/abs/2602.12670) — Xiangyi Li, Yimin Liu, Wenbo Chen 等（2026-02-13）｜CC BY 4.0｜支撑 `references/skill-packaging-and-routing.md`（2–3 个聚焦短模块优于庞大百科式技能包）、`references/verification-and-ablation.md`（实证表：精选人工技能跨模型平均通过率显著提升，而模型自生成技能普遍无效）。
-- SRC-023 [From Anatomy to Smells: An Empirical Study of SKILL.md in Agent Skills](https://arxiv.org/abs/2607.01456) — David Boram Hong, Aaron Imani, Iftekhar Ahmed / UC Irvine（2026-07-01；v2 2026-07-03）｜CC BY 4.0｜支撑 `references/controls-and-pathologies.md`（`SKILL.md` 异味演进不自愈特征）、`references/verification-and-ablation.md`（实证表：区分确定性静态错误与语境复核告警，禁按告警数自动删句）、`scripts/check_instructions.py`（L0 静态检查器设计动机）。
+- SRC-027 [Lost in the Middle: How Language Models Use Long Contexts (Liu et al., TACL 2024 / arXiv:2307.03172, CC BY 4.0)](https://aclanthology.org/2024.tacl-1.9/)
+- SRC-028 [RULER: What's the Real Context Size of Your Long-Context Language Models? (Hsieh et al. / NVIDIA, COLM 2024 / arXiv:2404.06654, CC BY 4.0)](https://arxiv.org/abs/2404.06654)
+- SRC-029 [NoLiMa: Long-Context Evaluation Beyond Literal Matching (Modarressi et al., ICML 2025 / arXiv:2502.05167, CC BY-NC-SA 4.0，仅作方法参考)](https://arxiv.org/abs/2502.05167)
+- SRC-030 [Context Rot: How Increasing Input Tokens Impacts LLM Performance (Hong, Troynikov & Huber / Chroma Research, 2025-07-14, 未声明开放许可)](https://research.trychroma.com/context-rot)
+
+### 指令数量、组合与权威层级
+
+- SRC-031 [How Many Instructions Can LLMs Follow at Once? — IFScale (Jaroslawicz et al. / Distyl AI, arXiv:2507.11538, CC BY-NC-SA 4.0，仅作方法参考)](https://arxiv.org/abs/2507.11538)
+- SRC-032 [Instruction-Following Evaluation for Large Language Models — IFEval (Zhou et al. / Google Research, arXiv:2311.07911, CC BY 4.0)](https://arxiv.org/abs/2311.07911)
+- SRC-033 [FollowBench: A Multi-level Fine-grained Constraints Following Benchmark for Large Language Models (Jiang et al., ACL 2024 / arXiv:2310.20410, CC BY 4.0)](https://aclanthology.org/2024.acl-long.257/)
+- SRC-034 [Benchmarking Complex Instruction-Following with Multiple Constraints Composition — ComplexBench (Wen et al., NeurIPS 2024 / arXiv:2407.03978, arXiv non-exclusive)](https://arxiv.org/abs/2407.03978)
+- SRC-035 [The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions (Wallace et al. / OpenAI, arXiv:2404.13208, arXiv non-exclusive)](https://arxiv.org/abs/2404.13208)
+- SRC-036 [Control Illusion: The Failure of Instruction Hierarchies in Large Language Models (Geng et al., AAAI 2026 / arXiv:2502.15851, CC BY 4.0)](https://arxiv.org/abs/2502.15851)
+
+### 仓库上下文与 Agent Skills 专项实证
+
+- SRC-037 [Evaluating AGENTS.md: Are Repository-Level Context Files Helpful for Coding Agents? (Gloaguen et al. / ETH Zurich, arXiv:2602.11988, CC BY 4.0)](https://arxiv.org/abs/2602.11988)
+- SRC-038 [On the Impact of AGENTS.md Files on the Efficiency of AI Coding Agents (Lulla et al., arXiv:2601.20404, arXiv non-exclusive)](https://arxiv.org/abs/2601.20404)
+- SRC-039 [Agent READMEs: An Empirical Study of Context Files for Agentic Coding (Chatlatanagulchai et al., arXiv:2511.12884, CC BY 4.0)](https://arxiv.org/abs/2511.12884)
+- SRC-040 [SkillsBench: Benchmarking How Well Agent Skills Work Across Diverse Tasks (Li et al., arXiv:2602.12670, CC BY 4.0)](https://arxiv.org/abs/2602.12670)
+- SRC-041 [From Anatomy to Smells: An Empirical Study of SKILL.md in Agent Skills (Hong, Imani & Ahmed / UC Irvine, arXiv:2607.01456, CC BY 4.0)](https://arxiv.org/abs/2607.01456)
+- SRC-042 [Report: Progressive Disclosure of Agent Skills (Zhang et al. / Workday AI Research, arXiv:2609.35692, arXiv non-exclusive)](https://arxiv.org/abs/2609.35692)
+- SRC-043 [AGENTS.md outperforms skills in our agent evals (Gao / Vercel, 2026-01-27, 未声明开放许可)](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals)
+
+### 提示词格式敏感性、防注入与编码代理基准
+
+- SRC-044 [Quantifying Language Models' Sensitivity to Spurious Features in Prompt Design — FormatSpread (Sclar et al., ICLR 2024 / arXiv:2310.11324, CC BY 4.0)](https://arxiv.org/abs/2310.11324)
+- SRC-045 [Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection (Greshake et al., ACM AISec 2023 / arXiv:2302.12173, arXiv non-exclusive)](https://arxiv.org/abs/2302.12173)
+- SRC-046 [Benchmarking and Defending Against Indirect Prompt Injection Attacks on Large Language Models — BIPIA (Yi et al., KDD 2025 / arXiv:2312.14197, arXiv non-exclusive)](https://arxiv.org/abs/2312.14197)
+- SRC-047 [StruQ: Defending Against Prompt Injection with Structured Queries (Chen et al. / UC Berkeley, USENIX Security 2025 / arXiv:2402.06363, arXiv non-exclusive)](https://arxiv.org/abs/2402.06363)
+- SRC-048 [SecAlign: Defending Against Prompt Injection with Preference Optimization (Chen et al., ACM CCS 2025 / arXiv:2410.05451, CC BY 4.0)](https://arxiv.org/abs/2410.05451)
+- SRC-049 [SWE-bench: Can Language Models Resolve Real-World GitHub Issues? (Jimenez et al., ICLR 2024 / arXiv:2310.06770, CC BY 4.0)](https://arxiv.org/abs/2310.06770)
+- SRC-050 [SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering (Yang et al., NeurIPS 2024 / arXiv:2405.15793, CC BY 4.0)](https://arxiv.org/abs/2405.15793)
 
 ## C. 开源工程先例与归属
 
-对照上游归属、打包脚本、分层仓先例与静态检查实践时查阅；复用任何上游代码或文本前须逐项核对对应目录许可。
+### 技能库与工程先例
 
-- SRC-024 [mattpocock/skills](https://github.com/mattpocock/skills) — Matt Pocock（上游基线 `d6539114`）｜MIT（前身 `writing-for-agents` 方法归属源，完整声明见本目录 `NOTICE`）｜支撑 `NOTICE` 归属与路径 B/D 审查精简方法起源。
-- SRC-025 [anthropics/skills](https://github.com/anthropics/skills) — Anthropic（2025–2026）｜Apache-2.0（`skill-creator` 及主要示例技能；个别参考资产以子目录许可为准）｜支撑 `references/skill-packaging-and-routing.md` 与 `references/verification-and-ablation.md`（官方 `skill-creator` 结构与评测调优工作流先例）。
-- SRC-026 [openai/skills](https://github.com/openai/skills) — OpenAI（2025–2026；仓库已标记弃用）｜按技能目录独立 `LICENSE.txt`（无单一顶层许可）｜支撑 `agents/openai.yaml`、`references/skill-packaging-and-routing.md`（`openai.yaml` 界面与 `policy.allow_implicit_invocation` 契约先例）、`scripts/check_instructions.py`（`OAI-*` 同步规则）。
-- SRC-027 [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) — DeepSeek AI（2025–2026）｜MIT｜支撑 `references/project-scope-and-hosts.md`（根 `AGENTS.md` + 子目录分域 `AGENTS.md` 的工程级分层指令实践先例）。
-- SRC-028 [WncFht/agent-maintenance](https://github.com/WncFht/agent-maintenance) — WncFht（改编自 `deepseek-ai/deepseek-harness`，2026）｜MIT（依上游仓库根目录 `LICENSE` 文件）｜支撑 `scripts/check_instructions.py` 与 `references/controls-and-pathologies.md`（中文代理维护工作流与确定性 Python 只读校验脚本工程先例）。
-- SRC-029 [Writing a good CLAUDE.md](https://www.humanlayer.dev/blog/writing-a-good-claude-md) — Kyle / HumanLayer（2025-11-25；同团队 `humanlayer/12-factor-agents` 代码 Apache-2.0 / 文档 CC BY-SA 4.0）｜博客未确认（仅引事实）｜支撑 `references/controls-and-pathologies.md`（C2 确定性 Linter 优先于 C6 散文嘱咐）、`references/project-scope-and-hosts.md`（根入口极简与按需指针）。
-- SRC-030 [agent-sh/agnix](https://github.com/agent-sh/agnix) — agent-sh（2026）｜MIT OR Apache-2.0（工作区双许可，个别组件例外以仓库 `Cargo.toml` 及各子包许可文件为准）｜支撑 `scripts/check_instructions.py` 与 `references/verification-and-ablation.md`（面向代理指令文件的跨宿主静态 Linter 先例与 L0 规则覆盖维度对照）。
+- SRC-051 [mattpocock/skills (MIT，前身 writing-for-agents 归属见 NOTICE)](https://github.com/mattpocock/skills)
+- SRC-052 [anthropics/skills (Apache-2.0，仅 skill-creator 及主要示例，子目录以各自许可为准)](https://github.com/anthropics/skills)
+- SRC-053 [anthropics/claude-plugins-official (Apache-2.0，关注 claude-md-management)](https://github.com/anthropics/claude-plugins-official)
+- SRC-054 [openai/skills (已弃用，按技能目录 LICENSE.txt，仅 skill-creator 等为 Apache-2.0)](https://github.com/openai/skills)
+- SRC-055 [deepseek-ai/deepseek-harness (MIT)](https://github.com/deepseek-ai/deepseek-harness)
+- SRC-056 [WncFht/agent-maintenance (MIT)](https://github.com/WncFht/agent-maintenance)
+- SRC-057 [obra/superpowers (MIT)](https://github.com/obra/superpowers)
+- SRC-058 [vercel-labs/skills (MIT)](https://github.com/vercel-labs/skills)
+- SRC-059 [EveryInc/compound-engineering-plugin (MIT)](https://github.com/EveryInc/compound-engineering-plugin)
+- SRC-060 [muratcankoylan/Agent-Skills-for-Context-Engineering (MIT)](https://github.com/muratcankoylan/Agent-Skills-for-Context-Engineering)
+
+### 静态检查与行为评测
+
+- SRC-061 [agent-sh/agnix (MIT OR Apache-2.0，跨宿主配置静态检查与 LSP)](https://github.com/agent-sh/agnix)
+- SRC-062 [promptfoo/promptfoo (MIT，提示词与代理回归测试)](https://github.com/promptfoo/promptfoo)
+- SRC-063 [UKGovernmentBEIS/inspect_ai (MIT，UK AISI 智能体任务评测框架)](https://github.com/UKGovernmentBEIS/inspect_ai)
+
+### 工程文章与实践指南
+
+- SRC-064 [Writing a good CLAUDE.md (Kyle / HumanLayer, 2025, 未声明开放许可)](https://www.humanlayer.dev/blog/writing-a-good-claude-md)
+- SRC-065 [Never Run Claude /init (Matt Pocock, 2026, 未声明开放许可)](https://www.aihero.dev/never-run-claude-init)
+- SRC-066 [A Complete Guide To AGENTS.md (Matt Pocock, 2026, 未声明开放许可)](https://www.aihero.dev/a-complete-guide-to-agents-md)
+- SRC-067 [Context Engineering for Coding Agents (Birgitta Böckeler / Martin Fowler, 2026, 未声明开放许可)](https://martinfowler.com/articles/exploring-gen-ai/context-engineering-coding-agents.html)
+- SRC-068 [The lethal trifecta for AI agents: private data, untrusted content, and external communication (Simon Willison, 2025, 未声明开放许可)](https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/)

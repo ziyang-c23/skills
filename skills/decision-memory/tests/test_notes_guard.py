@@ -2034,8 +2034,13 @@ class TestSkillPackageIntegrity(unittest.TestCase):
         self.assertIn("`NOTICE`", sources_text)
         self.assertNotIn("../", sources_text)
 
-        # Verify strict sequential SRC-001..SRC-NNN definition lines with no gaps or duplicates
-        src_line_re = re.compile(r"^- `SRC-(\d{3})` .+ — .+?｜.+$")
+        # Verify strict sequential SRC-001..SRC-NNN definition lines in minimalist single-line style
+        self.assertNotIn("\n| ", sources_text, "sources.md must not use bloated multi-column tables")
+        self.assertNotIn("Tobias Goldschmidt", sources_text)
+        self.assertIn("Thomas Goldschmidt", sources_text)
+        src_line_re = re.compile(
+            r"^- `SRC-(\d{3})` (?:\[[^\]]+\]\(https://[^)\s]+\)|[^|\n]+仅核[^|\n]+)$"
+        )
         defined_nums: list[int] = []
         entry_urls: list[str] = []
         for line in sources_text.splitlines():
@@ -2050,7 +2055,8 @@ class TestSkillPackageIntegrity(unittest.TestCase):
                 defined_nums.append(int(m.group(1)))
                 entry_urls.extend(re.findall(r"\]\((https://[^)]+)\)", line))
 
-        self.assertGreaterEqual(len(defined_nums), 20, "Expected at least 20 verified sources")
+        self.assertGreaterEqual(len(defined_nums), 58, "Expected 58-65 verified sources")
+        self.assertLessEqual(len(defined_nums), 65, "Expected 58-65 verified sources")
         self.assertEqual(
             defined_nums,
             list(range(1, len(defined_nums) + 1)),
