@@ -666,6 +666,32 @@
         "Catalog 20 sources, add worked cases and routing tests, and strengthen note validation and lifecycle checks",
         "Expand the bibliography to 64 entries in a simple list and update citations and tests"
       ]
+    },
+    {
+      "name": "paper-to-bilingual",
+      "path": "skills/paper-to-bilingual",
+      "status": "active",
+      "category": "Writing & Documentation",
+      "origin": "Original standalone skill, references, template, stylesheet, Python builder, validator and tests by ziyang-c23. Bundles KaTeX v0.16.22 for offline typesetting.",
+      "license": "MIT (see LICENSE and NOTICE)",
+      "files": {
+        "LICENSE": "f9b5a2b77f8f4c12917741dacdbd2c0e873136f5786007067b22182ceef3fa5a",
+        "NOTICE": "2f0533cd379c162de16405d26c97b14021159b1815ce7d509f5598300b32cb45",
+        "SKILL.md": "1f8b5f54df054e79eb26cc7d64632076e9accda262c97f8ba838dd684ffc411b",
+        "agents/openai.yaml": "8628d13cbffabad5814a6f2aa17534ef04b5edd1e9948c2cf5d47abeb8f53195",
+        "assets/bilingual-template.md": "656a4a88c7d81dfaf5d3b594a285de4450efabe206ca98844fc8a34958392e60",
+        "assets/katex-0.16.22.tar.gz": "25441e839dbcb11099fefb9e03223c2caa55b8cc10d023918da8e63b4a76c561",
+        "assets/style.css": "8f73016158a627ff890c1dfe4a5b5152d0cd3bdc89b263f838acd35e4dfbd015",
+        "references/build-and-verification.md": "e0a3430a38f5453f8ce2580491556269d478fb37fd3b0f5dfab8a787343efa1c",
+        "references/format-and-translation.md": "bb4a13f97c1adae27465944f4c4ce31e203f7a21ed8a5be7f10fb76beb4b9a49",
+        "references/source-and-figures.md": "7b519ad583895245e8365a9574790eb965af997cce993f16d1e6a0546c651e6e",
+        "references/sources.md": "a340a82b44404ae2dd371370580cf3ed7479b7faddb42a087fd4227b01cd413c",
+        "scripts/build_bilingual.py": "a72dae4fdf6e0bb33c4a9acba320c98a88d8a6f5ae4062f07321e2488033618b",
+        "scripts/check_bilingual.py": "b2eef28fe37668ccf1372f1ec0eaf7ac421a0ec501f4701395b4e2cef5933264",
+        "tests/routing.md": "4b11ddd051d5fc6951e2fda8ea90c43ae9f98fa33d00f969559cb13f588dc51a",
+        "tests/test_paper_to_bilingual.py": "51932dad1d81fd002f9bf9f5bdf0f1be6f0b91e2bf849a151cd649f935ee0c0c"
+      },
+      "snapshot_sha256": "4aa569b226935e39f14bd8d7b67d95f05384ad070fe88da009f78edd048f22e3"
     }
   ],
   "digest_algorithm": "snapshot_sha256 = SHA256(ASCII(concat(lowercase hex SHA256 of raw file bytes, sorted by relative POSIX path in UTF-8 byte order, no separators))). Includes LICENSE, NOTICE and hidden files."

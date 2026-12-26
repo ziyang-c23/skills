@@ -10,6 +10,7 @@
 
 - [repo-docs](skills/repo-docs/SKILL.md) — 编写和维护仓库文档、代码注释与诊断文案。
 - [decision-memory](skills/decision-memory/SKILL.md) — 用 ADR 和决策笔记记录取舍与重审条件，维护领域术语表。
+- [paper-to-bilingual](skills/paper-to-bilingual/SKILL.md) — 逐段翻译和核查中英双语对照论文，生成离线 HTML 与打印版 PDF。
 - [zh-deai-language](skills/zh-deai-language/SKILL.md) — 润色中文，保留原意和作者语气。
 - [zh-academic-style](skills/zh-academic-style/SKILL.md) — 校订学术中文，核对术语与证据边界。
 

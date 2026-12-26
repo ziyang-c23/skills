@@ -1,0 +1,6 @@
+interface:
+  display_name: "论文双语精读"
+  short_description: "将学术论文逐段译成中英双语对照稿，构建离线 HTML 与打印 PDF 并校验"
+  default_prompt: "请用 $paper-to-bilingual 将我提供的学术论文逐段译成中英双语对照稿，保留公式、图表与引文，构建离线 HTML 并运行校验。"
+policy:
+  allow_implicit_invocation: true
