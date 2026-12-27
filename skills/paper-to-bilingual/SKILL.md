@@ -77,7 +77,7 @@ python3 -I -B "${SKILL_DIR:?}/scripts/check_bilingual.py" "${SOURCE:?}" \
   --output-dir "${OUT_DIR:?}" --artifacts --formats html --strict
 ```
 
-- **常用选项**：`--single-file`（全内嵌单文件 HTML，无外部 `assets/` 依赖）、`--layout split|stacked`、`--source-lang en|zh`、`--shared-assets-dir DIR`（可重复，保留外部共享图相对引用）、`--macros FILE`（显式自定义宏 JSON）、`--chrome PATH`、`--no-katex`、`--log-path FILE`、`--json`。
+- **常用选项**：`--single-file`（全内嵌单文件 HTML，无外部 `assets/` 依赖）、`--layout split|stacked`（同时控制 HTML 与 A4 PDF 双栏/堆叠排版，含表格块打印时自动通栏）、`--source-lang en|zh`、`--shared-assets-dir DIR`（可重复，保留外部共享图相对引用）、`--macros FILE`（显式自定义宏 JSON）、`--chrome PATH`、`--no-katex`、`--log-path FILE`、`--json`。
 - **PDF 降级契约**：无 Chrome/Chromium 时，仅请求 `--formats md,html` 正常返回 Exit 0；请求含 `pdf` 则返回非零退出码并明确告知 PDF 未生成。
 - **校验退出码**：`0` 通过；`1` 存在解析/配对/占位符/断图/越界路径或软链/缺失产物错误（`--strict` 下含警告）；`2` 参数无效、文件不可读或非合法 UTF-8（`--json` 下亦输出合法 JSON）。
 - **核验边界**：脚本 `OK` 仅验证结构、链接与产物存在，**不替代**逐段语义复核、数值核对与 HTML/PDF 视觉抽查；无 Python 环境时按同清单手工核对并明示未跑脚本。

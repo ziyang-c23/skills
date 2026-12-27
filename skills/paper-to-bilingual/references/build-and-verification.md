@@ -25,7 +25,7 @@ python3 -I -B "${SKILL_DIR:?}/scripts/build_bilingual.py" "${SOURCE:?}" \
 - `input`：可直接传 `.md` 文件路径，或传包含 `bilingual.md` 的目录。产物按 `<stem>.html` / `<stem>.pdf` 命名。
 - `--output-dir DIR`：指定输出目录（默认与源文件同目录）。当输出目录不同于源目录且包含 `md` 格式时，同步写出已重写相对图片路径的自包含 `.md` 副本，**绝不修改原始输入文件**。
 - `--formats md,html,pdf`：逗号分隔的目标格式子集（默认 `md,html`）。
-- `--layout split|stacked`：覆盖 front matter 中的桌面排版模式（打印样式自动堆叠为单栏 A4）。
+- `--layout split|stacked`：覆盖 front matter 中的排版模式，同时作用于 HTML 与 A4 竖排打印 PDF（默认 `split` 输出 A4 双栏对照并带中线分隔，含表格的配对块在打印时自动展开为通栏并保持单语表完整，超长配对块允许跨页不断裂；需要单栏上下堆叠打印时指定 `stacked`）。
 - `--source-lang en|zh`：覆盖原文语向，动态决定封面主副标题、目录顺序、双栏先后与页脚文案。
 - `--shared-assets-dir DIR`：可重复指定。位于该目录内的本地图片保留相对路径引用，其余本地图片一律复制到 `<output_dir>/assets/`（重名冲突使用源路径 SHA-256 前 8 位确定性去重）。
 - `--macros FILE`：显式传入 JSON 宏映射文件；未传入时零宏侵入。

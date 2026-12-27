@@ -1335,7 +1335,12 @@ def render_html(
             en_col = f'<div class="lang en" lang="en"><span class="lang-label">EN</span>{en_html}</div>'
             zh_col = f'<div class="lang zh" lang="zh-CN"><span class="lang-label">中文</span>{zh_html}</div>'
             cols = f"{zh_col}{en_col}" if zh_first else f"{en_col}{zh_col}"
-            element_parts.append(f'<div class="pair">{cols}</div>')
+            pair_classes = ["pair"]
+            if "<table" in en_html or "<table" in zh_html:
+                pair_classes.append("pair-has-table")
+            if max(len(element.en), len(element.zh)) >= 1800:
+                pair_classes.append("pair-long")
+            element_parts.append(f'<div class="{" ".join(pair_classes)}">{cols}</div>')
 
         body_parts.append(
             f'<section id="{sid}" class="bilingual-section">{heading_html}{"".join(element_parts)}</section>'

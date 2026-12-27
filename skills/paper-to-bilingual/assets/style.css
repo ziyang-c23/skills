@@ -421,7 +421,7 @@ main {
   gap: 20px;
 }
 
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
   .cover,
   .toc,
   main,
@@ -452,36 +452,76 @@ main {
 
 @media print {
   @page {
-    size: A4;
-    margin: 16mm 14mm 17mm;
+    size: A4 portrait;
+    margin: 12mm 10mm 13mm;
   }
 
   body {
     background: #ffffff;
-    font-size: 10.5pt;
-    line-height: 1.62;
+    font-size: 9pt;
+    line-height: 1.5;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .cover {
     max-width: none;
-    padding: 0 0 12mm;
+    padding: 0 0 6mm;
+  }
+
+  .kicker {
+    margin-bottom: 2.5mm;
+    font-size: 8pt;
   }
 
   .title-en {
-    font-size: 22pt;
+    font-size: 18pt;
+    line-height: 1.2;
   }
 
   .title-zh {
-    font-size: 18pt;
+    font-size: 14.5pt;
+    line-height: 1.32;
+    margin-top: 2mm;
+  }
+
+  .authors {
+    margin-top: 3.5mm;
+    font-size: 9pt;
+    line-height: 1.45;
+  }
+
+  .meta,
+  .source {
+    margin-top: 1.5mm;
+    font-size: 8.5pt;
+    line-height: 1.4;
   }
 
   .toc {
     max-width: none;
-    padding: 4mm 0 5mm;
+    padding: 3mm 0 3.5mm;
+    margin-bottom: 2mm;
+  }
+
+  .toc-title {
+    margin-bottom: 2mm;
+    font-size: 8pt;
   }
 
   .toc ol {
     columns: 2;
+    column-gap: 8mm;
+  }
+
+  .toc li {
+    margin: 0 0 1.2mm;
+  }
+
+  .toc a {
+    font-size: 8.2pt;
+    line-height: 1.38;
+    gap: 3mm;
   }
 
   main {
@@ -495,75 +535,186 @@ main {
   }
 
   .section-head {
-    grid-template-columns: 10mm minmax(0, 1fr) minmax(0, 1fr);
-    gap: 4mm;
-    margin: 2mm 0 4.5mm;
+    grid-template-columns: 8mm minmax(0, 1fr) minmax(0, 1fr);
+    gap: 3mm;
+    margin: 4mm 0 2.5mm;
     break-inside: avoid;
     break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .section-secondary {
+    grid-column: auto;
+  }
+
+  .section-number {
+    font-size: 8.5pt;
   }
 
   .section-en {
-    font-size: 15.5pt;
+    font-size: 12.5pt;
+    line-height: 1.24;
   }
 
   .section-zh {
-    font-size: 14pt;
+    font-size: 11.5pt;
+    line-height: 1.32;
   }
 
   .subhead {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6mm;
+    margin: 3.5mm 0 2mm;
+    font-size: 9.8pt;
+    line-height: 1.32;
     break-inside: avoid;
     break-after: avoid;
   }
 
   .bilingual-figure {
-    padding: 3mm 3.5mm;
-    margin-bottom: 3mm;
+    padding: 2.5mm 3mm;
+    margin-bottom: 2.8mm;
+    border-radius: 4px;
     break-inside: avoid;
   }
 
   .bilingual-figure img {
-    max-height: 112mm;
-    margin-bottom: 2.5mm;
+    max-height: 105mm;
+    margin-bottom: 2mm;
   }
 
   .figure-caption-pair {
-    gap: 4mm;
-    font-size: 8.5pt;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 5mm;
+    padding-top: 2mm;
+    font-size: 8pt;
+    line-height: 1.45;
+  }
+
+  .layout-stacked .figure-caption-pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2mm;
   }
 
   .pair {
-    grid-template-columns: 1fr;
-    gap: 2.5mm;
-    padding: 3mm 3.5mm;
-    margin-bottom: 3mm;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0;
+    row-gap: 2.5mm;
+    padding: 2.5mm 3mm;
+    margin-bottom: 2.6mm;
+    border-radius: 4px;
     break-inside: avoid;
   }
 
+  .layout-split .pair:not(.pair-has-table):not(:has(table)) > .lang:first-child {
+    padding-right: 3mm;
+  }
+
+  .layout-split .pair:not(.pair-has-table):not(:has(table)) > .lang:last-child {
+    padding-left: 3mm;
+    border-left: 0.5pt solid var(--border);
+  }
+
+  .layout-stacked .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5mm;
+  }
+
+  .pair.pair-has-table,
+  .pair:has(table) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.8mm;
+    break-inside: auto;
+  }
+
+  .pair.pair-has-table > .lang,
+  .pair:has(table) > .lang {
+    break-inside: avoid;
+  }
+
+  .pair.pair-long {
+    break-inside: auto;
+  }
+
+  .lang {
+    overflow: visible;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+  }
+
   .lang.en {
-    font-size: 9.5pt;
-    line-height: 1.5;
+    font-size: 8.4pt;
+    line-height: 1.46;
   }
 
   .lang.zh {
-    font-size: 10pt;
-    line-height: 1.68;
+    font-size: 8.6pt;
+    line-height: 1.58;
+  }
+
+  .lang p {
+    margin: 0 0 0.55em;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .pair-has-table > .lang > p:first-of-type,
+  .pair:has(table) > .lang > p:first-of-type {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .lang ul,
+  .lang ol {
+    margin: 0 0 0.55em;
+    padding-left: 1.25em;
+  }
+
+  .lang blockquote {
+    margin: 0.5em 0;
+    padding: 0.15em 0 0.15em 0.7em;
   }
 
   .lang-label {
-    font-size: 7pt;
+    display: block;
+    width: fit-content;
+    font-size: 6.5pt;
+    padding: 0.5px 5px;
     margin-bottom: 1mm;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .lang code {
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
   }
 
   .lang pre {
-    font-size: 8pt;
+    font-size: 7.4pt;
+    line-height: 1.42;
+    padding: 2mm 2.5mm;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow: visible;
   }
 
   .lang table {
-    font-size: 8.2pt;
+    font-size: 7.6pt;
+    line-height: 1.35;
+  }
+
+  .lang th,
+  .lang td {
+    padding: 1.1mm 1.5mm;
   }
 
   .lang thead {
     display: table-header-group;
+  }
+
+  .lang tr {
+    break-inside: avoid;
   }
 
   .table-wrap {
@@ -575,13 +726,25 @@ main {
     min-width: 0;
   }
 
+  .katex {
+    font-size: 0.96em;
+  }
+
+  .katex-display {
+    margin: 0.45em 0;
+    overflow: visible;
+    font-size: 0.92em;
+  }
+
   .page-footer {
     max-width: none;
-    padding: 6mm 0 0;
+    padding: 4mm 0 0;
+    font-size: 8pt;
   }
 
   a {
     color: inherit;
     text-decoration: none;
+    overflow-wrap: anywhere;
   }
 }

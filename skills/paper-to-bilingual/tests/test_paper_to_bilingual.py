@@ -1247,6 +1247,62 @@ This is a genuinely long English academic paragraph with well over fifteen plain
             )
 
 
+    def test_a4_two_column_print_css_and_pair_classes(self) -> None:
+        css = (SKILL_ROOT / "assets" / "style.css").read_text(encoding="utf-8")
+        # Responsive collapse must be screen-only so A4 print width (<900px) stays two-column.
+        self.assertIn("@media screen and (max-width: 900px)", css)
+        self.assertNotIn("@media (max-width: 900px)", css)
+
+        print_css = css.split("@media print", 1)[1]
+        self.assertIn("size: A4 portrait;", print_css)
+        self.assertIn("grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);", print_css)
+        self.assertIn(".layout-stacked .pair", print_css)
+        self.assertIn(".pair.pair-has-table", print_css)
+        self.assertIn(".pair.pair-long", print_css)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            long_en = " ".join(["word"] * 400)
+            long_zh = "这是一段用于测试超长双语配对块跨页分页的中文文本。" * 100
+            md_path = root / "print-layout.md"
+            md_path.write_text(
+                "---\n"
+                "title_en: A4 Two-Column Print Test\n"
+                "title_zh: A4 双栏打印测试\n"
+                "layout: split\n"
+                "---\n\n"
+                "## 1. Prose and Table / 1. 正文与表格\n\n"
+                "<!-- EN -->\n"
+                "Regular prose paragraph.\n\n"
+                "<!-- ZH -->\n"
+                "普通正文段落。\n\n"
+                "<!-- EN -->\n"
+                "| Metric | Score |\n"
+                "|---|---:|\n"
+                "| Acc | 95.2 |\n\n"
+                "<!-- ZH -->\n"
+                "| 指标 | 分数 |\n"
+                "|---|---:|\n"
+                "| 准确率 | 95.2 |\n\n"
+                "<!-- EN -->\n"
+                f"{long_en}\n\n"
+                "<!-- ZH -->\n"
+                f"{long_zh}\n",
+                encoding="utf-8",
+            )
+            out_dir = root / "out"
+            res = _run_py(
+                BUILD_SCRIPT,
+                [str(md_path), "--output-dir", str(out_dir), "--formats", "html", "--no-katex"],
+                cwd=root,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            html_out = (out_dir / "print-layout.html").read_text(encoding="utf-8")
+            self.assertIn('<div class="pair">', html_out)
+            self.assertIn('<div class="pair pair-has-table">', html_out)
+            self.assertIn('<div class="pair pair-long">', html_out)
+
+
 class TestPackageIntegrityAndStandalone(unittest.TestCase):
     def test_skill_frontmatter_budget_and_openai_yaml(self) -> None:
         skill_md = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
