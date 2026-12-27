@@ -1,112 +1,61 @@
-# Report contracts
+# 报告契约、来源健康与交付门禁
 
-Use one primary layout. For mixed requests add only the fields needed for the second decision.
-Replace every placeholder. Record an unavailable field with a reason when it matters to interpretation.
-End each layout with source health and the highest-priority open question.
+每次交付选定一条主契约；混合请求仅按需补充第二项决策的最小字段。替换全部模板占位符，关键缺失项如实记录原因。
 
-## A Fact or specification
+## Mode A · 事实与规范核查
 
-Start with an answer qualified by applicable version, date checked, jurisdiction or account tier.
-Identify the unit and denominator. Separate a documented rule from an observed response.
+**快查 A（Quick-A，单点版本/API/限额）**：单一 T1 官方文档即可定论且无多源故障或实质冲突时，采用 **3–6 行免仪式直答**——首句给限定版本、核查日、单位/分母与结论，随句附一手定位与 1 条例外/变更反查，无降级时**省略 Source Health 表与开放问题**（仅在降级或存在边界提示时附 1 行说明）。
 
-For each atomic claim give the primary URL or ID, issuing authority, exact paragraph and revision,
-an exception or change notice as a countercheck, and a verdict of Verified, Conflicted or Unverified.
+**标准 / 深度 A**：首段给带版本、核查日、地域/套餐与分母的限定答案，分开表述**官方条款、实测行为与推断**。每条原子断言列一手 URL/ID、签发主体、精确段落与版次、反查例外及 `Verified` / `Conflicted` / `Unverified` 状态；配额区分共享与独占容量及时间窗口；规则与实测冲突时双列日期并保持归因开放。
 
-Describe the exception that would change the answer.
-For a quota distinguish shared from dedicated capacity and identify the time window.
-If the official rule and an observed error differ, give both dates and keep causation open.
+## Mode B · 技术与产品对比
 
-## B Comparison
+排序前先声明**决策目标与硬淘汰门槛**（许可、平台架构、合规驻留、预算红线）——未过硬门槛者直接淘汰，不浪费轮次搜跑分。按约束维度建立对比矩阵（学术/研究型对比可用 PICOC，定性体验可用 SPIDER），同行统一单位、分母与负载：
 
-State the decision and any hard exclusion criterion before ranking options.
-Define population, intervention, comparator, outcome and operating context.
-Use one row per option and outcome with the same units and workload across rows.
-
-| Option and version | Criterion | Value and denominator | Workload | Locator and tier | Certainty and reason |
+| 候选与版本 | 评估维度 | 数值与分母 | 测试负载/条件 | 定位与分级 | 确定性与局限 |
 | --- | --- | --- | --- | --- | --- |
-| Candidate | Outcome | Measured range | Platform and dataset | Benchmark table | Rating and limitation |
+| 候选名与版本 | 目标指标 | 实测范围与单位 | 硬件/语料/并发 | 基准表与 T 级 | 等级与偏倚说明 |
 
-Identify sponsorship, excluded runs and unavailable baselines.
-Show which observation discriminates between the competing explanations.
-Keep incomparable measurements in separate rows without ranking them.
-Conclude with a conditional recommendation, its failure mode and what evidence would reverse it.
+披露资助方、被剔除样本与缺失基线；**严禁对不可比负载或未控召回率的基准做横向排名**（另行单列，无可比实测则给出最小判别复测设计）；仅在存在实质冲突时附 ACH 判别观测。结尾给**条件式建议、失效模式与反转条件**。
 
-## C Literature review
+## Mode C · 学术文献综述（C-Lite / C-Full）
 
-Lead with the synthesis by mechanism or outcome. Distinguish replication from repeated descriptions.
-State whether coverage supports the requested scope and which limits prevented exhaustive retrieval.
+首段按机制或结局综合发现，区分独立复现与重复转述，明确声明检索边界是否支撑用户所求覆盖度。所有实质引用在主题证据表中标明**五级阅读深度**，未读全文者（`[Abstract-Only]` / `[Secondary-Cited]` / `[Metadata-Only]`）单列于未获取全文清单，严禁混入全文综合统计。存在实质冲突时插入**五维冲突对照表**（构念口径 / 协议基线 / 数据集 / 时间代际 / 资助与偏倚）。
 
-### PRISMA-S search record
+- **C-Lite（快速范围调研，默认档）**：2–3 轮多库检索、3–6 篇精读，输出主题综合表 + 冲突对照表（如有）+ 3–5 行简洁检索边界说明，**豁免 8 段式 PRISMA-S 算术表与逐条排除日志**。
+- **C-Full（深度系统综述，显式触发）**：按 PRISMA 2020 / PRISMA-S / SEGRESS（SRC-001–SRC-003、SRC-008）附紧凑检索记录（Eligibility、Search 接口与公开检索式、Expansion 滚雪球、Deduplication、Screening、Retrieval、Inclusion、Stopping），明确声明“有界多库采样”并提供全部 8 项整数计数（`retrieved`、`duplicates`、`screened`、`early_exclusions`、`reports_sought`、`inaccessible`、`fulltext_exclusions`、`included_reports`），核验三条算术守恒：
+  - `retrieved - duplicates == screened`
+  - `screened - early_exclusions == reports_sought`（仅当显式声明 `many_to_one_mapping: true` 时单独列出多报告归并映射）
+  - `reports_sought - inaccessible - fulltext_exclusions == included_reports`
 
-Use this compact audit trail for reproducibility. Report any missing elements of a requested formal review.
+## Mode D · 引文与原文支持审计
 
-- **Eligibility** — Question, inclusion and exclusion criteria, language, dates and study designs.
-- **Search** — Database and interface, profile, run date, public query as executed and filters.
-- **Expansion** — Seeds, direction, rounds and incremental yield.
-- **Deduplication** — Identifiers, version decisions and duplicate count.
-- **Screening** — Retrieved records, unique records screened and exclusions by reason.
-- **Retrieval** — Reports sought, inaccessible reports and full texts assessed.
-- **Inclusion** — Full-text exclusions by reason, reports included and distinct study count.
-- **Stopping** — Saturation evidence or budget ceiling and remaining coverage gaps.
-
-Check that retrieved minus duplicates equals screened.
-Screened minus early exclusions gives reports sought when each remaining record represents one report.
-Explain any many-to-one mappings. Subtract inaccessible reports and full-text exclusions before counting included reports.
-
-### Thematic evidence
-
-| Theme | Study and edition | Design and population | Result and uncertainty | Passage and tier | Status |
-| --- | --- | --- | --- | --- | --- |
-| Mechanism | Primary record | Sample and setting | Outcome and denominator | Table or section | [Preprint] or VoR and update check |
-
-Identify contradictory results, differences in protocol and open questions.
-Keep unread studies outside the full-text synthesis.
-
-## D Citation audit
-
-Inventory original entries before parsing. Account for duplicates, unsupported syntax and missing cited keys.
-Map each input occurrence to an audit unit before reconciling counts. Count repeated occurrences separately from distinct keys.
-For TeX use distinct cited keys, including missing entries. For a standalone list use one unit per supplied entry.
-Add omitted units manually as unchecked and label them separately from tool results.
-State how cited keys map to bibliography entries and which population the totals describe.
+先盘点原始全部输入单元，记录重复键、不支持语法与缺键条目；区分“出现次数”与“去重键数”（`.tex` 按去重引用键含缺键计，独立书目按输入条目计），未入工具的单元手工补计为 `unchecked` 并单列。必须满足六态严格守恒：
 
 `Audit units = verified + web + mismatch + unresolved + missing + unchecked`
 
-| Key | State | Input field | Observed difference | Verified candidate and locator | Next action |
+报告分别呈报**书目身份核验**与**正文段落支持核验**（AIS / FActScore 原则，SRC-026、SRC-028），单列缓存结果、不可用索引与原网页可达性；对 `mismatch` 在报告中给出原值、实测值与候选修正依据，**绝不直接修改原始 `.bib`/`.tex`/`.md` 文件**。
+
+## 来源健康（Source Health）
+
+标准与深度报告末尾按「提供方 + 状态」汇总全部已查、跳过、降级、宿主搜索与缓存记录（快查 A 无异常时免表）。计数写清单位（records / attempts / entries），融合前统计重叠命中；**未观测到数量填 `unknown`，仅对实测返回空集填 `0`**。
+
+| 来源与核查日 | 状态 | 计数与单位 | 原因 / error_class | 回退路径 | 剩余缺口 |
 | --- | --- | --- | --- | --- | --- |
-| Input label | Verdict | Field name | Old and observed values | Record or reason unavailable | Check version or retain uncertainty |
+| 提供方名（日期） | skipped | unknown | 未授权联系邮箱 | 官方签发页 | 申报原文未核 |
 
-Report passage checks separately from identity matches.
-Identify cache-only results and every unavailable index affecting the verdict.
-Keep web reachability separate from bibliographic confirmation.
+## 独立交付门禁与网页归档
 
-## Source health
+**解耦起草与复核**：将最终引用核验作为独立于正文起草的检查步骤（SRC-029、SRC-044），逐项核对 8 条 L1 人工门禁，并对标准/深度报告运行 `report_guard.py report` 过 L0 确定性门禁：
+1. 每条 URL、DOI 与 ID 均源自本轮核验并已打开对应落点。
+2. 每个关键数值具备日期、版本、单位、分母与精确章表定位。
+3. 预印本已标 `[Preprint, vN]`，支柱文献记录 VoR、勘误与撤稿核查结果或缺口。
+4. 已纳入反证并披露资助方/利益冲突；无据处标 `Unverified` 或弃权，不与 `Verified` 混写。
+5. 同源转载已合并，冲突按维度拆解或保留未决分歧。
+6. 全部已查、跳过与降级源与来源健康表一一对应。
+7. 综述（C-Full）与引文审计（Mode D）全部计数满足算术守恒。
+8. 终稿无明文凭据、宿主机私密路径、个人隐私或内部拓扑泄露。
 
-Use one row per provider and distinct state, including skipped sources, host searches and cache reads.
-Label counts as records, attempts or entries. Count overlapping provider hits before fusion.
-Where no count was observable use unknown. Preserve zero for an observed empty response.
+**L0 门禁执行**：Quick-A 单点直答免跑（或仅用 `--contract auto`）；标准与深度报告运行 `python3 -I -B "${SKILL_DIR:?}/scripts/report_guard.py" report <draft.md> --contract fact|comparison|review|audit --format md|json [--strict] [--allow-uncited-sources] [--ignore-rule RULE_ID]`（退出码优先级 `4 > 2 > 1 > 0`；`SEC-*` 安全规则硬锁不可忽略，传入直接返 Exit 2）。禁写环境下无法将新草稿落盘传给脚本时，逐条执行上方 8 项人工门禁并在交付尾注明“未运行 L0 脚本，已人工核验”。未通过门禁时删去无据断言或收窄结论；发现敏感泄露立即扣留草稿直至清理复检通过。
 
-| Source and date | State | Count and unit | Reason or error_class | Fallback | Remaining gap |
-| --- | --- | --- | --- | --- | --- |
-| Provider | skipped | 0 records | Contact unavailable | Public issuer page | Filing unchecked |
-
-## Delivery gate
-
-1. Trace each evidence URL, DOI and identifier to this run and open the cited destination.
-2. Check every material number for date, version, unit, denominator and precise locator.
-3. Label preprints and document VoR, correction and retraction checks or explicit gaps.
-4. Include contrary evidence and disclose sponsor interests.
-5. Merge syndicated copies and explain disagreements or mark them unresolved.
-6. Match all queried, skipped and degraded sources to the health table.
-7. Reconcile supplied, checked and omitted counts for reviews and audits.
-8. Inspect the final copy for credentials, private paths, personal data and internal topology.
-
-For failures remove unsupported assertions or narrow and label the conclusion.
-Hold sensitive drafts until the exposure is resolved.
-
-## Handoff
-
-Pass only the authorized, sanitized Markdown to the requested downstream workflow.
-Preserve qualifications, source locators and unchecked counts when shortening.
-Keep raw extracts, local history and access details private.
-If sharing or publication lacks authorization, return the draft locally and stop.
+**历史网页快照与脱敏交接**：引用易变网页或历史条款时，优先一手首发档案，可借助 Wayback Machine / Memento（SRC-071、SRC-072）核对**原资源发布时间、快照抓取时间与时区**（先核公开存档许可，绝不把敏感或私有链接提交第三方存档；快照仅证明捕获时可见内容）。向下游工作流交接时，仅传已获授权且脱敏的 Markdown，压缩时保留限定条件、定位与未核计数，不移交原始抓页、本地历史或访问凭据。

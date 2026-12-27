@@ -1,4 +1,4 @@
-"""Read-only multi-source research client. Python 3.12."""
+"""Read-only multi-source research client. Python 3.11+."""
 
 import argparse
 import base64
@@ -8,12 +8,14 @@ import html
 import io
 import ipaddress
 import json
+import math
 import os
 import re
 import shutil
 import socket
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 import unicodedata
@@ -26,11 +28,40 @@ from contextlib import closing
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 from difflib import SequenceMatcher
+from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
-TMP = Path.home() / "tmp"
+
+class IncompatibleSource(ValueError):
+    pass
+
+
+class UnsafePath(ValueError):
+    pass
+
+
+def safe_path(path):
+    p = Path(path).expanduser().absolute()
+    if ".." in p.parts or any(part.is_symlink() for part in (*reversed(p.parents), p)):
+        raise UnsafePath
+    return p
+
+
+def temp_root():
+    root = os.getenv("TMPDIR")
+    if root and Path(root).is_absolute() and root != "/":
+        try:
+            candidate = safe_path(root)
+            if candidate.is_dir() and candidate.parent != candidate:
+                return candidate
+        except (ValueError, OSError):
+            pass
+    return Path.home() / "tmp"
+
+
+TMP = temp_root()
 SECRET = re.compile(
     r"cookie|authorization|headers?|token|session|password|api[-_]?key|signature|credential|secret|access[-_]?key|^sig$",
     re.IGNORECASE,
@@ -70,8 +101,15 @@ def sanitize(x):
         return {k: sanitize(v) for k, v in x.items() if not SECRET.search(str(k))}
     if isinstance(x, (list, tuple)):
         return [sanitize(v) for v in x]
+    if isinstance(x, float) and not math.isfinite(x):
+        return str(x)
     if not isinstance(x, str):
         return x
+    x = re.sub(
+        r"(?:(?i:file://)|(?<![\w/]))/(?:Users|home|private|var/folders)/[^\s]+",
+        "[private path]",
+        x,
+    )
     for key in ENV:
         if value := os.getenv(key):
             x = x.replace(value, "[redacted]")
@@ -123,11 +161,11 @@ cooling = {}
 last = {}
 strikes = defaultdict(int)
 slots = defaultdict(lambda: threading.BoundedSemaphore(2))
+slots["arxiv.org"] = threading.BoundedSemaphore(1)
 serial = threading.Semaphore(1)
 clock = threading.local()
 interval = {
     "arxiv.org": 3,
-    "export.arxiv.org": 3,
     "api.openalex.org": 2,
     "api.semanticscholar.org": 2,
     "api.github.com": 6,
@@ -180,13 +218,15 @@ def fetch(url, body=None, headers=None, cap=8_000_000):
     ):
         raise Skip("unsafe URL")
     h = {
-        "User-Agent": "ResearchScout/1.0",
+        "User-Agent": "ResearchScout/1.1",
         "Accept-Encoding": "gzip",
         **(headers or {}),
     }
     if body is not None:
         h["Content-Type"] = "application/json"
     req = http.Request(url, json.dumps(body).encode() if body is not None else None, h)
+    if host == "export.arxiv.org":
+        host = "arxiv.org"
     with lock:
         gate = slots[host]
     if not gate.acquire(timeout=remaining()):
@@ -228,10 +268,19 @@ def fetch(url, body=None, headers=None, cap=8_000_000):
                 if trial or cooling.get(host, 0) > time.monotonic():
                     raise Unavailable("rate_limited") from None
                 try:
-                    wait = int((e.headers or {}).get("Retry-After", "3"))
-                except ValueError:
-                    wait = 3
-                time.sleep(min(remaining(), 10, max(wait, 0)))
+                    value = (e.headers or {}).get("Retry-After", "3").strip()
+                    if value.isdecimal():
+                        wait = int(value)
+                    else:
+                        retry = parsedate_to_datetime(value)
+                        wait = max(0, (retry - datetime.now(UTC)).total_seconds())
+                except (AttributeError, TypeError, ValueError, OverflowError):
+                    raise Unavailable("rate_limited") from None
+                if wait >= remaining():
+                    with lock:
+                        cooling[host] = time.monotonic() + min(wait, 10**12)
+                    raise Unavailable("rate_limited") from None
+                time.sleep(wait)
     finally:
         gate.release()
 
@@ -248,7 +297,7 @@ def api(url, params=None, body=None):
     if host.endswith(".sec.gov"):
         if not email or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             raise Skip("contact required")
-        headers["User-Agent"] = "ResearchScout/1.0 " + email
+        headers["User-Agent"] = "ResearchScout/1.1 " + email
     if host == "api.dblp.org":
         headers["Accept"] = "application/json"
     if host == "api.github.com":
@@ -278,8 +327,10 @@ def cli(tool, *args):
     exe = shutil.which(tool)
     if not exe:
         raise Skip(tool + " not installed")
-    if TMP.is_symlink():
-        raise Skip("unsafe temporary directory")
+    try:
+        safe_path(TMP)
+    except UnsafePath:
+        raise Skip("unsafe temporary directory") from None
     TMP.mkdir(exist_ok=True)
     if not serial.acquire(timeout=remaining()):
         raise Unavailable("timeout")
@@ -340,6 +391,9 @@ class SearchObservation:
     venue: str = ""
     code_url: str = ""
     pdf_url: str = ""
+    is_retracted: bool | None = None
+    pub_status: str = ""
+    vor_doi: str = ""
 
 
 @dataclass(frozen=True)
@@ -391,6 +445,9 @@ def record(
     metrics=None,
     code="",
     pdf="",
+    is_retracted=None,
+    pub_status="",
+    vor_doi="",
     **ids,
 ):
     if not title or not url:
@@ -434,6 +491,11 @@ def record(
         "authors": [value for a in authors or [] if (value := name(a))],
         "venue": venue or "",
         "ids": ids,
+        "is_retracted": is_retracted,
+        "pub_status": "retracted"
+        if is_retracted
+        else pub_status or ("preprint" if venue == "arXiv" else ""),
+        "vor_doi": vor_doi,
         "metrics": {
             k: v for k, v in (metrics or {}).items() if isinstance(v, (int, float))
         },
@@ -469,14 +531,20 @@ class Adapter:
 
     def fetch(self, query, opts) -> list[SearchObservation]:
         s = self.spec
-        if s.auth_required and not opts.include_auth_sources:
+        if s.auth_required and (
+            not opts.include_auth_sources or s.name not in (opts.sources or [])
+        ):
             raise Skip("auth disabled")
         out = []
         for i, row in enumerate(s.loader(s.name, query, opts), 1):
             d = sanitize(row)
             if not d["url"] or not d["title"]:
                 raise ValueError
-            if opts.days and d["published_at"] < since(opts):
+            if (
+                opts.days
+                and d["published_at"]
+                < since(opts)[: 4 if len(d["published_at"]) == 4 else 10]
+            ):
                 continue
             uid = next((k + ":" + v for k, v in d["ids"].items()), d["url"])
             d["authors"] = tuple(d["authors"])
@@ -510,11 +578,13 @@ class Page(HTMLParser):
         super().__init__()
         self.meta = defaultdict(list)
         self.parts = []
+        self.article = False
         self.hidden = 0
         self.tag = ""
         self.feed(raw)
 
     def handle_starttag(self, tag, attrs):
+        self.article |= tag in ("article", "section") and not self.hidden
         self.tag = tag
         a = dict(attrs)
         if tag == "meta" and a.get("content"):
@@ -597,7 +667,7 @@ def academic(n, q, o):
                 {
                     "search": q,
                     "per-page": min(k, 25),
-                    "select": "id,title,doi,publication_date,abstract_inverted_index,authorships,cited_by_count,ids,primary_location,open_access",
+                    "select": "id,title,doi,publication_date,abstract_inverted_index,authorships,cited_by_count,ids,primary_location,open_access,is_retracted,type",
                 },
             )["results"]
         )
@@ -619,6 +689,15 @@ def academic(n, q, o):
                 {"citations": r.get("cited_by_count")},
                 pdf=(r.get("open_access") or {}).get("oa_url"),
                 doi=r.get("doi"),
+                is_retracted=r.get("is_retracted"),
+                pub_status="preprint"
+                if r.get("type") == "preprint"
+                else "published"
+                if r.get("type") in ("article", "book-chapter", "proceedings-article")
+                else "",
+                pmid=((r.get("ids") or {}).get("pmid") or "")
+                .rstrip("/")
+                .split("/")[-1],
                 pmcid=((r.get("ids") or {}).get("pmcid") or "")
                 .rstrip("/")
                 .split("/")[-1],
@@ -635,6 +714,29 @@ def academic(n, q, o):
         def parse_crossref(r):
             if not isinstance(r["title"], list):
                 raise TypeError
+            updates = {
+                str(u.get("type")).lower()
+                for u in r.get("updated-by") or []
+                if isinstance(u, dict)
+            }
+            relations = (r.get("relation") or {}).get("is-preprint-of") or []
+            vor = next(
+                (
+                    v["id"]
+                    for v in relations
+                    if isinstance(v, dict)
+                    and v.get("id")
+                    and v.get("id-type", "doi").lower() == "doi"
+                ),
+                "",
+            )
+            status = (
+                "preprint"
+                if vor or r.get("type") in ("posted-content", "preprint")
+                else "published"
+            )
+            if updates & {"correction", "erratum", "corrigendum"}:
+                status = "corrected"
             date = (r.get("published") or {}).get("date-parts", [[]])[0]
             return record(
                 r["title"][0],
@@ -645,6 +747,9 @@ def academic(n, q, o):
                 (r.get("container-title") or [""])[0],
                 {"citations": r.get("is-referenced-by-count")},
                 doi=r.get("DOI"),
+                is_retracted=bool(updates & {"retraction", "retracted"}),
+                pub_status=status,
+                vor_doi=vor,
             )
 
         yield from parsed_rows(rows, parse_crossref)
@@ -698,6 +803,25 @@ def academic(n, q, o):
                 a: b.get("value") if isinstance(b, dict) else b
                 for a, b in row["content"].items()
             }
+            review = " ".join(
+                str(r.get(k) or "") for k in ("venue", "venueid", "decision")
+            ).lower()
+            status = next(
+                (
+                    state
+                    for token, state in (
+                        ("withdraw", "withdrawn"),
+                        ("reject", "rejected"),
+                        ("accept", "published"),
+                        ("poster", "published"),
+                        ("oral", "published"),
+                        ("submit", "submitted"),
+                        ("submission", "submitted"),
+                    )
+                    if token in review
+                ),
+                "",
+            )
             t = row.get("pdate") or row.get("cdate")
             yield record(
                 r["title"],
@@ -707,6 +831,7 @@ def academic(n, q, o):
                 r.get("authors"),
                 r.get("venue"),
                 openreview=row["id"],
+                pub_status=status,
             )
     elif n == "dblp":
         hits = api(
@@ -728,10 +853,14 @@ def academic(n, q, o):
         for r in api(
             PMC + "search",
             {
-                "query": 'DOI:"' + q + '"' if exact else q,
+                "query": {"pmid": f"EXT_ID:{q} AND SRC:MED", "pmcid": f"PMCID:{q}"}.get(
+                    o.kind, f'DOI:"{q}"'
+                )
+                if exact
+                else q,
                 "format": "json",
                 "pageSize": k,
-                "resultType": "lite",
+                "resultType": "core",
             },
         )["resultList"]["result"]:
             yield record(
@@ -743,6 +872,16 @@ def academic(n, q, o):
                 r.get("journalTitle"),
                 doi=r.get("doi"),
                 pmcid=r.get("pmcid"),
+                pmid=r.get("pmid") or (r["id"] if r["source"] == "MED" else None),
+                is_retracted=str(r.get("isRetracted")).lower()
+                in ("true", "y", "yes", "1")
+                if "isRetracted" in r
+                else None,
+                pub_status="preprint"
+                if r["source"] == "PPR"
+                else "published"
+                if r.get("journalTitle")
+                else "",
             )
 
 
@@ -966,11 +1105,13 @@ def local(n, q, o):
         root / "catalog.sqlite",
     ]
     hits = []
+    candidates = valid = 0
     for f in files:
         if not f.is_file() or not f.resolve().is_relative_to(root):
             continue
         if o.days and f.name[0].isdigit() and f.stem < since(o):
             continue
+        candidates += 1
         try:
             if f.suffix == ".sqlite":
                 with closing(
@@ -991,7 +1132,7 @@ def local(n, q, o):
                                 )
                             )
             else:
-                rows = unpack(json.loads(f.read_text()))
+                rows = unpack(json.loads(f.read_text(encoding="utf-8-sig")))
             for r in rows:
                 hay = " ".join(
                     str(r.get(key, "")) for key in ("title", "summary", "tags")
@@ -1010,8 +1151,13 @@ def local(n, q, o):
                             ),
                         )
                     )
-        except (sqlite3.Error, ValueError, OSError, AttributeError):
+            valid += 1
+        except (sqlite3.Error, ValueError, OSError, AttributeError, TypeError):
             continue
+    if not candidates:
+        raise Skip("no candidate files")
+    if not valid:
+        raise Unavailable("invalid_local_files")
     for _, row in sorted(hits, key=lambda x: -x[0]):
         yield row
 
@@ -1024,40 +1170,110 @@ def fold(s):
     )
 
 
+def canonical(kind, value):
+    if kind == "openreview":
+        return value
+    if kind == "arxiv":
+        value = re.sub(r"v\d+$", "", value)
+    if kind == "cik":
+        value = value.zfill(10)
+    if kind == "hf" and ":" not in value:
+        value = "models:" + value
+    return value.lower()
+
+
+def formal(venue):
+    return bool(
+        venue
+        and not re.search(
+            r"arxiv|preprint|biorxiv|medrxiv|ssrn|chemrxiv|techrxiv|research\s+square|corr\b|submitted|withdraw|reject",
+            venue,
+            re.IGNORECASE,
+        )
+    )
+
+
+def authority(row):
+    if row.is_retracted or row.pub_status in ("retracted", "withdrawn", "rejected"):
+        return 0
+    if row.platform_group != "academic":
+        return 1
+    if row.source in ("arxiv", "arxiv-abs", "hf-papers") or row.pub_status in (
+        "preprint",
+        "submitted",
+    ):
+        return 2
+    if formal(row.venue):
+        return 5 + int(row.source in ("crossref", "dblp", "openalex"))
+    return 3
+
+
 def fuse(rows):
-    groups = {}
-    alias = {}
+    groups, identities = {}, {}
+    aliases = defaultdict(set)
     for i, r in enumerate(rows):
-        keys = {
-            k + ":" + v.lower() if k != "openreview" else k + ":" + v
-            for k, v in r.ids.items()
-        }
-        keys.add("url:" + r.url.rstrip("/"))
+        ids = {k: canonical(k, v) for k, v in r.ids.items() if k in LOOKUP}
+        keys = set(ids.items())
+        keys.add(("url", r.url.rstrip("/")))
         if r.code_url.startswith("https://github.com/"):
             keys.add(
-                "github:"
-                + r.code_url.rstrip("/").removeprefix("https://github.com/").lower()
+                (
+                    "github",
+                    r.code_url.rstrip("/").removeprefix("https://github.com/").lower(),
+                )
             )
         if len(title := fold(r.title)) >= 12:
-            keys.add("title:" + title)
-        matches = {alias[k] for k in keys if k in alias}
-        root = min(matches, default=i)
-        group = groups.setdefault(root, [])
-        for other in sorted(matches - {root}):
-            group.extend(groups.pop(other))
-            keys.update(k for k, v in alias.items() if v == other)
-        group.append(r)
-        alias.update(dict.fromkeys(keys, root))
+            keys.add(("title", title))
+
+        # Recheck accumulated identity after every bridge, including weak aliases.
+        matches = set().union(*(aliases[k] for k in keys))
+        ordered = sorted(
+            matches, key=lambda j: (-len(ids.items() & identities[j].items()), j)
+        )
+        root = None
+        for j in ordered:
+            if any(
+                ids[k] != identities[j][k] for k in ids.keys() & identities[j].keys()
+            ):
+                continue
+            ids.update(identities[j])
+            if root is None:
+                root = j
+            else:
+                groups[root].extend(groups.pop(j))
+                del identities[j]
+                for targets in aliases.values():
+                    if j in targets:
+                        targets.remove(j)
+                        targets.add(root)
+        if root is None:
+            root = i
+        groups.setdefault(root, []).append(r)
+        identities[root] = ids
+        for key in keys:
+            aliases[key].add(root)
     out = []
     for group in groups.values():
+        group = sorted(group, key=authority, reverse=True)
         d = asdict(group[0])
+        if (
+            not d["pub_status"]
+            and formal(d["venue"])
+            and d["platform_group"] == "academic"
+        ):
+            d["pub_status"] = "published"
         ranks = {}
         for r in group:
             ranks[r.source] = min(ranks.get(r.source, r.raw_rank), r.raw_rank)
             for key, value in asdict(r).items():
-                if not d[key]:
+                if d[key] is None or (not d[key] and key != "is_retracted"):
                     d[key] = value
-            d["ids"].update(r.ids)
+            for kind, value in r.ids.items():
+                d["ids"].setdefault(kind, value)
+            if r.is_retracted or r.pub_status == "retracted":
+                d.update(is_retracted=True, pub_status="retracted")
+            elif r.pub_status == "corrected" and not d["is_retracted"]:
+                d["pub_status"] = "corrected"
             for key, v in r.metrics.items():
                 d["metrics"][key] = max(d["metrics"].get(key, v), v)
         d.update(
@@ -1070,8 +1286,10 @@ def fuse(rows):
 
 
 LOOKUP = {
-    "arxiv": ["arxiv-abs", "semantic-scholar", "arxiv"],
     "doi": ["crossref", "openalex", "semantic-scholar", "europepmc"],
+    "arxiv": ["arxiv-abs", "semantic-scholar", "arxiv"],
+    "pmid": ["europepmc"],
+    "pmcid": ["europepmc"],
     "openreview": ["openreview"],
     "github": ["github"],
     "hf": ["hf-hub"],
@@ -1094,9 +1312,15 @@ def parse_ref(ref, o):
         "github": r"[\w-]+/[\w.-]+",
         "hf": r"[\w.-]+(/[\w.-]+)?",
         "openreview": r"[\w-]+",
+        "pmid": r"\d+",
+        "pmcid": r"(?i:PMC)\d+",
         "cik": r"\d{1,10}",
     }
-    if not re.fullmatch(patterns[o.kind], q) or set(q.split("/")) & {".", ".."}:
+    if (
+        o.kind not in patterns
+        or not re.fullmatch(patterns[o.kind], q)
+        or set(q.split("/")) & {".", ".."}
+    ):
         raise ValueError
     return q
 
@@ -1157,7 +1381,7 @@ def lookup(ref, o, h):
     if opts.sources:
         names = [n for n in names if n in opts.sources]
         if not names:
-            raise ValueError
+            raise IncompatibleSource
     start = len(h)
     for n in names:
         if rows := run_sources([n], q, opts, h):
@@ -1165,7 +1389,7 @@ def lookup(ref, o, h):
     misses = {x["source"] for x in h[start:] if x["state"] == "not-found"}
     if {"arxiv", "arxiv-abs"} <= misses:
         misses.remove("arxiv")
-    return ("not-found" if len(misses) >= 2 else "uncertain"), {}
+    return ("not-found" if len(misses) >= min(2, len(names)) else "uncertain"), {}
 
 
 def public_page(url, cap=400000):
@@ -1203,7 +1427,7 @@ def public_page(url, cap=400000):
             c.request(
                 "GET",
                 urlunsplit(("", "", u.path or "/", u.query, "")),
-                headers={"Host": u.hostname, "User-Agent": "ResearchScout/1.0"},
+                headers={"Host": u.hostname, "User-Agent": "ResearchScout/1.1"},
             )
             with c.getresponse() as response:
                 if (
@@ -1216,9 +1440,9 @@ def public_page(url, cap=400000):
 
 
 def checked_path(path):
-    p = Path(path).expanduser().resolve()
+    p = safe_path(path)
     if TMP.is_symlink() or not p.is_relative_to(TMP) or p == TMP:
-        raise ValueError
+        raise UnsafePath
     return p
 
 
@@ -1230,9 +1454,10 @@ def fulltext(o, h):
 
         def article():
             raw = fetch(AR + "html/" + q)
-            if not re.search(r"<(?:article|section)\b", raw, re.IGNORECASE):
+            page = Page(raw)
+            if not page.article:
                 raise Unavailable("no_article")
-            return "\n".join(Page(raw).parts)
+            return "\n".join(page.parts)
 
         routes.append(("arxiv-html", article))
     elif o.kind == "doi":
@@ -1352,51 +1577,148 @@ def fulltext(o, h):
     return d
 
 
-def bibliography(path):
-    raw = path.read_text()
+def read_reference(path, root=None):
+    path = path.absolute()
+    if root is None:
+        root = Path(path.anchor)
+    parts = path.relative_to(root).parts
+    if not parts or ".." in path.parts:
+        raise UnsafePath
+    # Pin each directory while opening its children to prevent link swaps.
+    import stat
+    from contextlib import ExitStack
+
+    with ExitStack() as stack:
+        fd = None
+        for name in (root.anchor, *root.parts[1:], *parts[:-1]):
+            fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            stack.callback(os.close, fd)
+        leaf = os.open(
+            parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd
+        )
+        with os.fdopen(leaf, encoding="utf-8-sig") as stream:
+            if not stat.S_ISREG(os.fstat(leaf).st_mode):
+                raise UnsafePath
+            return stream.read()
+
+
+def markdown_links(raw):
+    fence = code = ""
+    comment = False
+    lines = []
+    offset = 0
+    for line in raw.splitlines(keepends=True):
+        offset += len(line)
+        if fence:
+            if re.fullmatch(r" {0,3}" + fence[0] + f"{{{len(fence)},}}" + r"\s*", line):
+                fence = ""
+            continue
+        if (
+            not comment
+            and not code
+            and (m := re.match(r" {0,3}(`{3,}|~{3,})", line))
+            and (m[1][0] == "~" or "`" not in line[m.end() :])
+        ):
+            fence = m[1]
+            lines.append("\n")
+            continue
+        start = 0
+        for token in re.finditer(r"`+|<!--|-->", line):
+            value = token[0]
+            if comment:
+                if value == "-->":
+                    comment = False
+                    start = token.end()
+            elif code:
+                if value == code:
+                    code = ""
+                    start = token.end()
+            elif value != "-->":
+                lines.extend((line[start : token.start()], " "))
+                if value == "<!--":
+                    comment = True
+                else:
+                    code = value
+                    opening = offset - len(line) + token.start()
+        if not code and not comment:
+            lines.append(line[start:])
+    if code:
+        lines.append(raw[opening:])
+    text = "".join(lines)
+    for m in re.finditer(r"\[([^\[\]\n]{1,2048})\]\((?=https?://)", text):
+        depth = 1
+        for end in range(m.end(), min(len(text), m.end() + 8192)):
+            char = text[end]
+            if char.isspace():
+                break
+            depth += (char == "(") - (char == ")")
+            if not depth:
+                yield {"title": m[1], "url": text[m.end() : end], "type": "online"}
+                break
+
+
+def bib_fields(body):
+    field = re.compile(r'\b(\w+)\s*=\s*(\{|"(?:\\.|[^"\\])*"|\d+)')
+    pos = 0
+    while match := field.search(body, pos):
+        pos = match.end()
+        value = match[2]
+        if value == "{":
+            start = pos
+            depth = 1
+            while pos < len(body) and depth:
+                char = body[pos]
+                if char == "\\":
+                    pos += 2
+                    continue
+                depth += (char == "{") - (char == "}")
+                pos += 1
+            if depth:
+                break
+            value = body[start : pos - 1].strip()
+        elif value.startswith('"'):
+            value = value[1:-1].strip()
+        yield match[1].lower(), value
+
+
+def bibliography(path, root=None):
+    raw = read_reference(path, root)
     if path.suffix == ".json":
         return unpack(json.loads(raw))
     if path.suffix == ".md":
-        return [
-            {"title": title, "url": url, "type": "online"}
-            for title, url in re.findall(r"\[([^\]]+)\]\((https?://[^)]+)\)", raw)
-        ]
+        return list(markdown_links(raw))
     if path.suffix != ".bib":
         raise ValueError
-    entries = []
+    entries = {}
     for match in re.finditer(
-        r"@(\w+)\s*\{\s*([^,\s]+)\s*,(.*?)(?=\s*@\w+\s*\{|\Z)", raw, re.DOTALL
+        r"@(\w+)\s*\{\s*([^,\s]+)\s*,(.*?)(?=@\w+\s*\{|\Z)", raw, re.DOTALL
     ):
         kind, key, body = match.groups()
         if kind.lower() in ("comment", "preamble", "string"):
             continue
-        row = {"type": kind.lower(), "key": key}
-        for f in re.finditer(
-            r'(\w+)\s*=\s*(\{(?:[^{}]|\{[^{}]*\})*\}|"[^"]*"|\d+)', body
-        ):
-            v = f[2]
-            row[f[1].lower()] = v if v.isdigit() else v[1:-1].strip()
-        entries.append(row)
-    return entries
+        if key in entries:
+            entries[key] = {"key": key, "duplicate": True}
+        else:
+            entries[key] = {**dict(bib_fields(body)), "type": kind.lower(), "key": key}
+    return list(entries.values())
 
 
 def entries(o):
-    p = Path(o.query)
+    p = Path(o.query).absolute()
     if p.suffix != ".tex":
         return bibliography(p)
-    root = p.resolve().parent
+    root = p.parent
     seen = set()
     keys = []
     bibs = []
 
     def visit(f):
-        f = f.resolve()
-        if not f.is_relative_to(root):
-            raise ValueError
+        if ".." in f.parts or not f.is_relative_to(root):
+            raise UnsafePath
         if f in seen:
             return
         seen.add(f)
-        raw = re.sub(r"(?<!\\)%.*", "", f.read_text())
+        raw = re.sub(r"(?<!\\)%.*", "", read_reference(f, root))
         for cmd, arg in re.findall(
             r"\\(input|include|bibliography|addbibresource|(?:no|text|auto|par)?cite\w*\*?)(?:\[[^\]]*\])*\{([^}]*)\}",
             raw,
@@ -1408,19 +1730,20 @@ def entries(o):
                 if cmd in ("input", "include"):
                     visit(root / (a if a.endswith(".tex") else a + ".tex"))
                 elif cmd in ("bibliography", "addbibresource"):
-                    b = (root / (a if a.endswith(".bib") else a + ".bib")).resolve()
-                    if not b.is_relative_to(root):
-                        raise ValueError
+                    b = root / (a if a.endswith(".bib") else a + ".bib")
+                    if ".." in b.parts or not b.is_relative_to(root):
+                        raise UnsafePath
                     bibs.append(b)
                 else:
                     keys.append(a)
 
     visit(p)
-    refs = {
-        r["key"]: r
-        for b in ([Path(o.bib)] if o.bib else bibs or [p.with_suffix(".bib")])
-        for r in bibliography(b)
-    }
+    refs = {}
+    paths = [Path(o.bib)] if o.bib else bibs or [p.with_suffix(".bib")]
+    for b in dict.fromkeys(paths):
+        for row in bibliography(b, None if o.bib else root):
+            key = row["key"]
+            refs[key] = {"key": key, "duplicate": True} if key in refs else row
     if "*" in keys:
         keys = [*refs, *(k for k in keys if k != "*")]
     return [refs.get(k, {"key": k, "missing": True}) for k in dict.fromkeys(keys)]
@@ -1457,74 +1780,239 @@ def compare(e, r):
     author = first_surname(e)
     if author and author not in map(surname, r["authors"][:3]):
         diffs.append("author" if r["authors"] else "unknown author")
-    if e.get("year"):
-        if not r["published_at"][:4].isdigit():
+    venue = e.get("journal") or e.get("booktitle")
+    actual = r.get("venue", "")
+    vor = formal(actual) and r.get("pub_status") not in (
+        "preprint",
+        "submitted",
+        "rejected",
+        "withdrawn",
+    )
+    if formal(venue) and (not vor or fold(venue) != fold(actual)):
+        diffs.append("venue")
+    if r.get("pub_status") in ("retracted", "withdrawn", "rejected") or r.get(
+        "is_retracted"
+    ):
+        diffs.append("pub_status")
+    if e.get("year") is not None:
+        year = str(e["year"])
+        if not re.fullmatch(r"\d{4}", year):
+            diffs.append("year")
+        elif not r["published_at"][:4].isdigit():
             diffs.append("unknown year")
         else:
-            gap = int(e["year"]) - int(r["published_at"][:4])
-            venue = e.get("journal") or e.get("booktitle")
-            formal = venue and not re.search("arxiv|preprint", venue, re.IGNORECASE)
-            if gap < -1 or (gap > 1 and not (formal and "arxiv" in r["ids"])):
+            gap = int(year) - int(r["published_at"][:4])
+            if abs(gap) > 1 and not (
+                gap < 0 and vor and venue and not formal(venue) and "arxiv" in r["ids"]
+            ):
                 diffs.append("year")
     return diffs
+
+
+def differences(e, r, diffs):
+    values = {
+        "author": (e.get("author"), r.get("authors")),
+        "year": (e.get("year"), r.get("published_at", "")[:4]),
+        "venue": (e.get("journal") or e.get("booktitle"), r.get("venue")),
+        "pub_status": (e.get("pub_status"), r.get("pub_status")),
+        "title": (e.get("title"), r.get("title")),
+    }
+    return sanitize(
+        {
+            field: {"input": a, "matched": b}
+            for field in diffs
+            for a, b in [values[field.removeprefix("unknown ")]]
+        }
+    )
+
+
+def references(e, url):
+    ids = e.get("ids") or {}
+    for kind in LOOKUP:
+        for raw in (ids.get(kind), e.get(kind)):
+            value = str(raw or "").strip()
+            if kind == "doi":
+                value = re.sub(
+                    r"^(?:doi:\s*)?(?:https?://(?:dx\.)?doi\.org/)?",
+                    "",
+                    value,
+                    flags=re.IGNORECASE,
+                )
+            elif kind == "arxiv":
+                value = re.sub(
+                    r"^(?:arxiv:\s*|https?://arxiv\.org/abs/)",
+                    "",
+                    value.rstrip("/"),
+                    flags=re.IGNORECASE,
+                )
+            if value:
+                yield kind, value
+    aid = re.sub(
+        r"^arxiv:\s*", "", (e.get("eprint") or "").strip(), flags=re.IGNORECASE
+    )
+    if re.fullmatch(ARXIV_ID, aid):
+        yield "arxiv", aid
+    if match := re.fullmatch(
+        r"https://huggingface\.co/(datasets|spaces)/([\w.-]+/[\w.-]+)/?", url
+    ):
+        yield "hf", match[1] + ":" + match[2]
+    for pattern, kind in [
+        (r"https?://(?:dx\.)?doi\.org/(.+)", "doi"),
+        (rf"https?://arxiv\.org/abs/({ARXIV_ID})/?", "arxiv"),
+        (r"https://github\.com/([\w-]+/[\w.-]+)/?", "github"),
+        (r"https://openreview\.net/forum\?id=([\w-]+)", "openreview"),
+        (r"https://pubmed\.ncbi\.nlm\.nih\.gov/(\d+)/?", "pmid"),
+        (r"https://huggingface\.co/([\w.-]+/[\w.-]+)/?", "hf"),
+    ]:
+        if match := re.fullmatch(pattern, url):
+            yield kind, match[1]
+
+
+def publication_alert(rows):
+    statuses = {r.get("pub_status") for r in rows}
+    if any(r.get("is_retracted") for r in rows):
+        return "retracted"
+    return next(
+        (v for v in ("retracted", "withdrawn", "rejected") if v in statuses), None
+    )
+
+
+def identity_conflict(row, other):
+    def strong_ids(record):
+        return {(k, canonical(k, v)) for k, v in record["ids"].items() if k in LOOKUP}
+
+    if similarity(row["title"], other["title"]) < 0.88:
+        return row["title"], other["title"]
+    if strong_ids(row) & strong_ids(other):
+        return None
+    a, b = row.get("authors"), other.get("authors")
+    if a and b and surname(a[0]) and surname(b[0]) and surname(a[0]) != surname(b[0]):
+        return a[0], b[0]
+    y, z = (r.get("published_at", "")[:4] for r in (row, other))
+    if (
+        len(y) == len(z) == 4
+        and y.isdecimal()
+        and z.isdecimal()
+        and abs(int(y) - int(z)) > 3
+    ):
+        return y, z
+    return None
+
+
+def check_ids(e, refs, o, h):
+    known, details = {}, {}
+    records, unchecked, missing = [], [], []
+
+    def remember(kind, value):
+        normalized = canonical(kind, value)
+        if kind in known and known[kind] != normalized:
+            details[kind] = {"input": known[kind], "matched": value}
+        known.setdefault(kind, normalized)
+
+    for kind, value in refs:
+        remember(kind, value)
+    for kind, value in refs:
+        ref = kind + ":" + value
+        try:
+            state, row = lookup(ref, o, h)
+        except (KeyError, ValueError):
+            state, row = "uncertain", {}
+        if not row:
+            (missing if state == "not-found" else unchecked).append(ref)
+            continue
+        for k, v in row["ids"].items():
+            if k in LOOKUP:
+                remember(k, v)
+        records.append((kind, row))
+    result = {"unchecked_ids": unchecked, "diff_details": details}
+    if unchecked:
+        result["reason"] = "insufficient ID responses"
+    if missing:
+        details["identifier"] = {"input": missing, "matched": None}
+    if records:
+        # Linked software is an artifact, not an alternate publication title.
+        papers = [r for kind, r in records if kind not in ("github", "hf")]
+        comparable = papers or [r for _, r in records]
+        row = max(
+            comparable,
+            key=lambda r: (formal(r.get("venue")), r.get("pub_status") == "published"),
+        )
+        result.update(
+            {
+                k: row[k]
+                for k in ("source", "url", "pub_status", "is_retracted", "vor_doi")
+                if k in row
+            }
+        )
+        details.update(differences(e, row, compare(e, row)))
+        for other in comparable:
+            if other is not row and (conflict := identity_conflict(row, other)):
+                details["identifier"] = {"input": conflict[0], "matched": conflict[1]}
+        if alert := publication_alert([r for _, r in records]):
+            result["pub_status"] = alert
+            if alert == "retracted":
+                result["is_retracted"] = True
+            details["pub_status"] = {"input": e.get("pub_status"), "matched": alert}
+    if missing and not records and not unchecked and len(details) == 1:
+        status = "unresolved"
+    elif any(not key.startswith("unknown") for key in details):
+        status = "mismatch"
+    elif unchecked or details:
+        status = "unchecked"
+    else:
+        status = "verified"
+    return dict(result, status=status, differences=list(details))
 
 
 def verify(e, o, h):
     title = str(e.get("title") or "")
     url = clean_url(e.get("url") or "")
-    doi = re.sub(
-        r"^(?:doi:\s*)?(?:https?://(?:dx\.)?doi\.org/)?",
-        "",
-        (e.get("doi") or "").strip(),
-        flags=re.IGNORECASE,
-    )
-    arxiv = (e.get("arxiv") or "").strip()
-    aid = re.sub(
-        r"^(?:arxiv:\s*|https?://arxiv\.org/abs/)",
-        "",
-        (arxiv or (e.get("eprint") or "").strip()).rstrip("/"),
-        flags=re.IGNORECASE,
-    )
-    if doi:
-        ref = "doi:" + doi
-    elif aid and (arxiv or re.fullmatch(ARXIV_ID, aid)):
-        ref = "arxiv:" + aid
-    elif openreview := (e.get("openreview") or "").strip():
-        ref = "openreview:" + openreview
-    elif github := (e.get("github") or "").strip():
-        ref = "github:" + github
-    else:
-        ref = ""
-        for pattern, kind in [
-            (r"https?://(?:dx\.)?doi\.org/(.+)", "doi"),
-            (rf"https?://arxiv\.org/abs/({ARXIV_ID})/?", "arxiv"),
-            (r"https://github\.com/([\w-]+/[\w.-]+)/?", "github"),
-            (r"https://openreview\.net/forum\?id=([\w-]+)", "openreview"),
-        ]:
-            if match := re.fullmatch(pattern, url):
-                ref = kind + ":" + match[1]
-                break
-    if ref:
-        status, r = lookup(ref, o, h)
-        if r:
-            diffs = compare(e, r)
-            return {
-                "status": "unchecked"
-                if any(x.startswith("unknown") for x in diffs)
-                else "mismatch"
-                if diffs
-                else "verified",
-                "source": r["source"],
-                "url": r["url"],
-                "differences": diffs,
+    refs = list(dict.fromkeys(references(e, url)))
+    if refs:
+        return sanitize(check_ids(e, refs, o, h))
+    if e.get("url") or e.get("type") == "online":
+        result = {
+            "input_url": url,
+            "url": url,
+            "source": "web",
+            "reachable": False,
+            "title_match": None,
+            "status": "unchecked",
+            "diff_details": {},
+        }
+        if not url:
+            return result
+        state, page = attempt("web", lambda: public_page(url), o.timeout)
+        h.append(
+            {
+                "source": "web",
+                "state": state,
+                "count": int(state == "ok"),
+                "error_class": "" if state == "ok" else page,
             }
-        if status == "uncertain":
-            return {"status": "unchecked", "reason": "insufficient ID responses"}
+        )
+        if state == "ok":
+            actual = page.first("citation_title") or page.first("title")
+            matched = similarity(title, actual) >= 0.88 if title and actual else None
+            result.update(reachable=True, title_match=matched, status="web")
+            if matched and not any(
+                e.get(k) for k in ("year", "author", "journal", "booktitle")
+            ):
+                result["status"] = "verified"
+            elif matched is False:
+                result.update(
+                    differences=["title"],
+                    diff_details=differences(e, {"title": actual}, ["title"]),
+                )
+        return result
     answered = set()
     near = {}
     who = first_surname(e)
+    matches = []
     if title:
         for q in [title, title + " " + who] if who else [title]:
+            # Finish both waves before accepting a title. Later indexes may be
+            # the only sources carrying a withdrawal or retraction notice.
             for wave in (
                 "crossref hf-papers arxiv",
                 "openalex semantic-scholar dblp openreview europepmc",
@@ -1537,33 +2025,45 @@ def verify(e, o, h):
                     if x["source"] in GENERAL and x["state"] == "ok"
                 )
                 for row in candidates:
-                    if similarity(title, row.title) < 0.88:
-                        continue
-                    diffs = compare(e, asdict(row))
-                    if ref:
-                        diffs.append("identifier")
-                    candidate = {
-                        "source": row.source,
-                        "url": row.url,
-                        "differences": diffs,
-                    }
-                    if not diffs:
-                        return dict(status="verified", **candidate)
-                    if not near or not any(x.startswith("unknown") for x in diffs):
-                        near = candidate
-    if url and not ref:
-        state, page = attempt("web", lambda: public_page(url), o.timeout)
-        h.append({"source": "web", "state": state, "count": int(state == "ok")})
-        if state == "ok":
-            actual = page.first("citation_title") or page.first("title")
-            if (
-                title
-                and similarity(title, actual) >= 0.88
-                and not (e.get("year") or e.get("author"))
-            ):
-                return {"status": "verified", "url": url}
-            if e.get("type") in ("misc", "online"):
-                return {"status": "web", "url": url}
+                    if similarity(title, row.title) >= 0.88:
+                        data = asdict(row)
+                        matches.append((compare(e, data), authority(row), data))
+            if not matches:
+                continue
+            diffs, _, best = min(
+                matches,
+                key=lambda m: (
+                    bool(m[0]),
+                    any(d.startswith("unknown") for d in m[0]),
+                    -m[1],
+                ),
+            )
+            near = {
+                k: best[k]
+                for k in ("source", "url", "pub_status", "is_retracted", "vor_doi")
+            }
+            near.update(differences=diffs, diff_details=differences(e, best, diffs))
+            if alert := publication_alert([r for _, _, r in matches]):
+                near["pub_status"] = alert
+                if alert == "retracted":
+                    near["is_retracted"] = True
+                if "pub_status" not in diffs:
+                    diffs.append("pub_status")
+                near["diff_details"]["pub_status"] = {
+                    "input": e.get("pub_status"),
+                    "matched": alert,
+                }
+                return dict(status="mismatch", **near)
+            if not diffs:
+                if all(
+                    rank == 2 and r["is_retracted"] is None for _, rank, r in matches
+                ):
+                    return dict(
+                        status="unchecked",
+                        reason="preprint without retraction check",
+                        **near,
+                    )
+                return dict(status="verified", **near)
     if len(answered) < 3 or any(
         x.startswith("unknown") for x in near.get("differences", [])
     ):
@@ -1577,36 +2077,98 @@ def cache_key(entry):
     ).hexdigest()[:32]
 
 
+CACHE_SCHEMA = "research.scout.cache/1"
+STATUSES = {"verified", "web", "mismatch", "unresolved", "missing", "unchecked"}
+
+
+def cached_item(path, key):
+    try:
+        if not path.is_file():
+            return None
+        data = json.loads(read_reference(path))
+        if (
+            isinstance(data, dict)
+            and data.get("schema") == CACHE_SCHEMA
+            and data.get("cache_key") == key
+            and data.get("status") in STATUSES - {"unchecked"}
+            and isinstance(data.get("diff_details"), dict)
+            and isinstance(data.get("url", ""), str)
+            and isinstance(data.get("differences", []), list)
+            and all(isinstance(d, str) for d in data.get("differences", []))
+            and isinstance(data.get("reason", ""), str)
+            and isinstance(data.get("checked_sources"), list)
+            and all(isinstance(n, str) for n in data["checked_sources"])
+            and datetime.fromisoformat(data["verified_at"]).tzinfo
+        ):
+            del data["schema"], data["cache_key"]
+            return data
+    except (KeyError, ValueError, TypeError, OSError, RecursionError):
+        pass
+    return None
+
+
 def cite(o, h):
     results = []
     for i, e in enumerate(entries(o), 1):
-        if not isinstance(e, dict):
-            results.append(
-                {"key": str(i), "status": "unchecked", "reason": "invalid reference"}
-            )
-            continue
+        original = e
         e = sanitize(e)
-        key = e.get("key", str(i))
-        if e.get("missing"):
-            results.append({"key": key, "status": "missing"})
+        if isinstance(e, dict) and original.get("url") and not e.get("url"):
+            e["url"] = "invalid"
+        item = {
+            "key": str(i),
+            "cached": False,
+            "diff_details": {},
+            "checked_sources": [],
+            "status": "unchecked",
+            "reason": "invalid reference",
+        }
+        if not isinstance(e, dict):
+            results.append(item)
             continue
-        cache = checked_path(Path(o.cache_dir) / (cache_key(e) + ".json"))
-        if not o.no_cache and cache.is_file():
-            result = json.loads(cache.read_text())
-            h.append({"source": "cache", "state": "ok", "count": 1})
-        else:
+        item["key"] = e.get("key", str(i))
+        if e.get("missing") or e.get("duplicate"):
+            if e.get("missing"):
+                item.update(status="missing")
+                del item["reason"]
+            else:
+                item["reason"] = "duplicate_bib_key"
+            results.append(item)
+            continue
+        if not o.no_cache:
+            key = cache_key(e)
+            cache = checked_path(Path(o.cache_dir) / (key + ".json"))
+            if result := cached_item(cache, key):
+                h.append({"source": "cache", "state": "ok", "count": 1})
+                results.append(dict(result, key=item["key"], cached=True))
+                continue
+        start = len(h)
+        try:
+            result = sanitize(verify(e, o, h))
+            del item["reason"]
+            item.update(result)
+        except (
+            KeyError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            IndexError,
+            OverflowError,
+        ):
+            pass
+        item["checked_sources"] = list(dict.fromkeys(x["source"] for x in h[start:]))
+        item["verified_at"] = datetime.now(UTC).isoformat()
+        if not o.no_cache and item["status"] in STATUSES - {"unchecked"}:
             try:
-                result = sanitize(verify(e, o, h))
-            except (KeyError, ValueError, TypeError, AttributeError, IndexError):
-                result = {"status": "unchecked", "reason": "invalid reference"}
-            if not o.no_cache and result["status"] != "unchecked":
                 cache.parent.mkdir(parents=True, exist_ok=True)
-                try:
-                    with cache.open("x") as f:
-                        json.dump(result, f)
-                except FileExistsError:
-                    pass
-        results.append(dict(result, key=key))
+                with cache.open("x", encoding="utf-8") as f:
+                    json.dump(
+                        dict(item, schema=CACHE_SCHEMA, cache_key=key),
+                        f,
+                        allow_nan=False,
+                    )
+            except OSError:
+                pass  # A read-only or occupied cache must not invalidate live results.
+        results.append(item)
     if not results:
         raise ValueError
     return {
@@ -1639,7 +2201,7 @@ def report(o):
         data = {
             "items": fuse([r for r in rows if r.platform_group != "local"])
             + fuse([r for r in rows if r.platform_group == "local"]),
-            "profile": o.profile,
+            "profile": None if o.sources else o.profile,
             "window_days": o.days,
             "query": o.query,
         }
@@ -1650,14 +2212,26 @@ def report(o):
         data = fulltext(o, h)
     else:
         data = cite(o, h)
+    for source in h:
+        for key, default in (
+            ("platform_group", source["source"]),
+            ("latency_ms", None),
+            ("windowed", False),
+            ("error_class", ""),
+            ("count", 0),
+        ):
+            source.setdefault(key, default)
     answered = sorted({x["source"] for x in h if x["state"] in ("ok", "not-found")})
     summary = {
         "total_sources": len({x["source"] for x in h}),
         "answered": len(answered),
         "fused_items": len(data.get("items", [])) if o.command == "search" else 0,
     }
+    counted = set(answered)
     for state in ("unavailable", "skipped"):
-        summary[state] = len({x["source"] for x in h if x["state"] == state})
+        names = {x["source"] for x in h if x["state"] == state} - counted
+        summary[state] = len(names)
+        counted.update(names)
     data.update(
         schema="research.scout/1",
         command=o.command,
@@ -1666,9 +2240,11 @@ def report(o):
         summary=summary,
         retrieved_at=datetime.now(UTC).isoformat(),
     )
+    status = 4 if data.get("problem_count") else 0 if answered else 3
     if o.command == "fulltext" and data["status"] == "unavailable":
-        return sanitize(data), 3
-    return sanitize(data), 4 if data.get("problem_count") else 0 if answered else 3
+        status = 3
+    data.update(schema_version=1, tool="scout", exit_code=status, ok=status == 0)
+    return sanitize(data), status
 
 
 def escape(value):
@@ -1695,8 +2271,12 @@ def markdown(d):
         )
         if r.get("snippet"):
             lines.append("  " + escape(r["snippet"]))
+        if r.get("reason"):
+            lines.append("  " + escape(r["reason"]))
+        if r.get("cached"):
+            lines.append("  Cached " + escape(r["verified_at"]))
         if r.get("differences"):
-            lines.append("  " + str(r["differences"]))
+            lines.append("  " + escape(str(r["differences"])))
     rest = {
         k: v for k, v in d.items() if k not in ("sources", "items", "tried", "text")
     }
@@ -1708,24 +2288,84 @@ def markdown(d):
     return "\n".join(lines)
 
 
+EXITS = "Exit codes: 0 answered, 2 invalid input, 3 unavailable, 4 citation problems."
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # argparse embeds raw argv in diagnostics. Keep only recognized flag names.
+        flag = re.match(r"argument (--[\w-]+):", message)
+        if flag and flag[1] in self._option_string_actions:
+            self.fail(f"Invalid {flag[1]} value. See --help.")
+        self.fail("Invalid or missing arguments. See --help.")
+
+    def fail(self, message, code="CLI_ARGUMENT_ERROR"):
+        message = sanitize(message)
+        if self.json_errors:
+            print(
+                json.dumps(
+                    {
+                        "schema": "research.scout/1",
+                        "schema_version": 1,
+                        "tool": "scout",
+                        "command": self.command,
+                        "exit_code": 2,
+                        "ok": False,
+                        "error": {"code": code, "message": message},
+                        "sources": [],
+                        "answered_sources": [],
+                        "summary": {
+                            "total_sources": 0,
+                            "answered": 0,
+                            "fused_items": 0,
+                            "unavailable": 0,
+                            "skipped": 0,
+                        },
+                        "retrieved_at": datetime.now(UTC).isoformat(),
+                    }
+                )
+            )
+            self.exit(2)
+        self.exit(2, f"scout: {code}: {message}\n")
+
+
 def main(args=None):
-    p = argparse.ArgumentParser(description=__doc__)
+    args = list(sys.argv[1:] if args is None else args)
+    commands = ("search", "get", "fulltext", "cite-check")
+    p = Parser(description=__doc__, allow_abbrev=False, epilog=EXITS)
+    p.command = args[0] if args and args[0] in commands else None
+    p.json_errors = "--format=json" in args or any(
+        args[i : i + 2] == ["--format", "json"] for i in range(len(args))
+    )
     sub = p.add_subparsers(dest="command", required=True)
-    for cmd in ("search", "get", "fulltext", "cite-check"):
-        s = sub.add_parser(cmd)
+    for cmd in commands:
+        s = sub.add_parser(cmd, allow_abbrev=False, epilog=EXITS)
+        s.command, s.json_errors = p.command, p.json_errors
         s.add_argument("query")
-        s.add_argument("--format", choices=["md", "json"], default="md")
-        s.add_argument("--timeout", type=float, default=25)
+        s.add_argument(
+            "--format",
+            choices=["md", "json"],
+            default="md",
+            help="md or json (default md)",
+        )
+        s.add_argument(
+            "--timeout",
+            type=float,
+            default=25,
+            help="seconds per attempt, >0 to 300 (default 25)",
+        )
         s.set_defaults(
             days=None, limit=10, include_auth_sources=False, sources=None, hub="models"
         )
         if cmd in ("get", "search"):
-            s.add_argument("--sources")
+            s.add_argument("--sources", help="comma-separated source names")
         if cmd == "search":
             s.add_argument(
-                "--local-pulse", default=os.getenv("RESEARCH_LOCAL_PULSE_DIR")
+                "--local-pulse",
+                default=os.getenv("RESEARCH_LOCAL_PULSE_DIR"),
+                help="local index directory (default RESEARCH_LOCAL_PULSE_DIR)",
             )
-            s.add_argument("--days", type=int)
+            s.add_argument("--days", type=int, help="1 to 36500 (default unrestricted)")
             s.add_argument(
                 "--profile",
                 choices=[
@@ -1738,48 +2378,108 @@ def main(args=None):
                     "tech",
                 ],
                 default="academic",
+                help="source group (default academic)",
             )
-            s.add_argument("--limit", type=int, default=10)
-            s.add_argument("--include-auth-sources", action="store_true")
             s.add_argument(
-                "--hub", choices=["models", "datasets", "spaces"], default="models"
+                "--limit", type=int, default=10, help="1 to 100 (default 10)"
+            )
+            s.add_argument(
+                "--include-auth-sources",
+                action="store_true",
+                help="enable authenticated sources named in --sources (default off)",
+            )
+            s.add_argument(
+                "--hub",
+                choices=["models", "datasets", "spaces"],
+                default="models",
+                help="Hub collection (default models)",
             )
         elif cmd == "fulltext":
-            s.add_argument("--max-chars", type=int, default=80000)
-            s.add_argument("--last-page", type=int, default=60)
-            s.add_argument("--out")
+            s.add_argument(
+                "--max-chars",
+                type=int,
+                default=80000,
+                help="1 to 200000 (default 80000)",
+            )
+            s.add_argument(
+                "--last-page", type=int, default=60, help="1 to 200 (default 60)"
+            )
+            s.add_argument("--out", help="new file under temporary root")
         elif cmd == "cite-check":
-            s.add_argument("--bib")
-            s.add_argument("--cache-dir", default=TMP / "research-scout-cache")
-            s.add_argument("--no-cache", action="store_true")
+            s.add_argument("--bib", help="bibliography override for .tex only")
+            s.add_argument(
+                "--cache-dir",
+                default=TMP / "research-scout-cache",
+                help="default research-scout-cache under TMPDIR or ~/tmp",
+            )
+            s.add_argument(
+                "--no-cache", action="store_true", help="skip all cache access"
+            )
     o = p.parse_args(args)
     try:
-        if (
-            not o.query.strip()
-            or (o.command == "search" and sanitize(o.query) != o.query)
-            or not 0 < o.timeout <= 300
-            or not 1 <= o.limit <= 100
-            or (o.days is not None and not 1 <= o.days <= 36500)
+        if not o.query.strip() or (
+            o.command != "cite-check" and sanitize(o.query) != o.query
         ):
-            raise ValueError
+            p.fail("Use a nonempty public query without credentials.", "UNSAFE_QUERY")
+        if not 0 < o.timeout <= 300:
+            p.fail("--timeout must be greater than 0 and at most 300")
+        if not 1 <= o.limit <= 100:
+            p.fail("--limit must be between 1 and 100")
+        if o.days is not None and not 1 <= o.days <= 36500:
+            p.fail("--days must be between 1 and 36500")
+        if (
+            o.command == "cite-check"
+            and o.bib is not None
+            and Path(o.query).suffix != ".tex"
+        ):
+            p.fail("--bib requires a .tex input", "INCOMPATIBLE_OPTION")
         if o.sources is not None:
             o.sources = list(dict.fromkeys(o.sources.split(",")))
             if not set(o.sources) <= registry.keys():
-                raise ValueError
+                p.fail("Unknown --sources value.")
+            if o.command == "search" and "arxiv-abs" in o.sources:
+                p.fail("arxiv-abs requires get", "INCOMPATIBLE_OPTION")
+        if o.include_auth_sources and not set(o.sources or []).intersection(AUTH):
+            p.fail(
+                "--include-auth-sources requires an explicit authenticated target in --sources",
+                "INCOMPATIBLE_OPTION",
+            )
         if o.command == "fulltext":
             if not 1 <= o.max_chars <= 200000 or not 1 <= o.last_page <= 200:
-                raise ValueError
+                p.fail("--max-chars must be 1 to 200000 and --last-page 1 to 200")
             if o.out:
-                target = checked_path(o.out)
+                try:
+                    target = checked_path(o.out)
+                except ValueError:
+                    p.fail("Use a new file under the temporary root.", "UNSAFE_PATH")
                 if (
                     target.exists()
                     or not target.parent.is_dir()
                     or Path(o.out).expanduser().is_symlink()
                 ):
-                    raise ValueError
+                    p.fail("Use a new file under the temporary root.", "UNSAFE_PATH")
         d, status = report(o)
-    except (ValueError, KeyError, TypeError, OSError, AttributeError, RecursionError):
-        p.error("invalid reference, options or file")
+    except IncompatibleSource:
+        p.fail("Select a source supporting this ID.", "INCOMPATIBLE_OPTION")
+    except FileNotFoundError:
+        p.fail(
+            "Input file not found. Check the input and bibliography.", "INPUT_NOT_FOUND"
+        )
+    except UnicodeDecodeError:
+        p.fail("Use UTF-8 input.", "INVALID_REF")
+    except (UnsafePath, OSError, RuntimeError):
+        p.fail("Check file permissions and avoid symbolic links.", "UNSAFE_PATH")
+    except (
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+        RecursionError,
+        OverflowError,
+    ):
+        p.fail(
+            "Check the reference, file format and compatible sources.", "INVALID_REF"
+        )
     print(json.dumps(d, ensure_ascii=False) if o.format == "json" else markdown(d))
     return status
 

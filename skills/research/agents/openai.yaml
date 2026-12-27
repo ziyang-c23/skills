@@ -1,6 +1,6 @@
 interface:
-  display_name: "Research"
-  short_description: "Verify primary sources, synthesize literature and audit citations"
-  default_prompt: "Use $research to investigate a question from primary sources and deliver a read-only cited Markdown report with source health."
+  display_name: "深度调研与证据核验"
+  short_description: "一手证据核查事实规范、对比技术方案、综述文献并审计引文与支持度"
+  default_prompt: "请用 $research 基于一手来源完成只读核查或深度调研，按任务复杂度输出带版本、定位与缺口的脱敏 Markdown 结论。"
 policy:
   allow_implicit_invocation: true

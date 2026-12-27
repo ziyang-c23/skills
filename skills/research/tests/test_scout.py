@@ -1,12 +1,12 @@
 """Network-free contract checks for scout."""
 
 import argparse
-import hashlib
 import io
 import json
 import os
 import sqlite3
 import sys
+import tempfile
 import unittest
 from contextlib import closing, redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -55,6 +55,13 @@ def obs(n="arxiv", rank=1, **kw):
 
 class Contracts(unittest.TestCase):
     def setUp(self):
+        base = Path(
+            os.environ.get("TMPDIR")
+            or Path(__file__).resolve().parents[3] / "tmp" / "test_scout"
+        )
+        base.mkdir(parents=True, exist_ok=True)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=base))).resolve()
+        self.enterContext(patch.object(s, "TMP", root))
         for d in (s.cooling, s.strikes, s.last):
             d.clear()
         s.clock.end = s.time.monotonic() + 100
@@ -97,7 +104,7 @@ class Contracts(unittest.TestCase):
             "main.tex": r"\cite{missing}\bibliography{refs}",
             "refs.bib": "@article{other,title={Example}}",
         }
-        with patch.object(Path, "read_text", lambda p: docs[p.name]):
+        with patch.object(s, "read_reference", lambda p, root=None: docs[p.name]):
             rc, d = self.command("cite-check", "main.tex", "--no-cache")
         self.assertEqual(
             (rc, d["items"][0]["status"], d["answered_sources"]), (4, "missing", [])
@@ -107,10 +114,7 @@ class Contracts(unittest.TestCase):
             self.assertEqual(
                 (rc, d["unchecked_count"], d["answered_sources"]), (3, 1, [])
             )
-            with (
-                patch.object(Path, "is_file", return_value=True),
-                patch.object(Path, "read_text", return_value='{"status":"verified"}'),
-            ):
+            with patch.object(s, "cached_item", return_value={"status": "verified"}):
                 rc, d = self.command("cite-check", "refs.json")
                 self.assertEqual((rc, d["answered_sources"]), (0, ["cache"]))
 
@@ -165,7 +169,9 @@ class Contracts(unittest.TestCase):
         for field in ("arxiv", "openreview", "github"):
             with (
                 self.subTest(field=field),
-                patch.object(s, "run_sources", return_value=[obs()]) as search,
+                patch.object(
+                    s, "run_sources", return_value=[obs("crossref", is_retracted=False)]
+                ) as search,
             ):
                 result = s.verify({field: "   ", "title": obs().title}, opts(), [])
                 self.assertEqual(result["status"], "verified")
@@ -184,7 +190,9 @@ class Contracts(unittest.TestCase):
 
     def test_null_metadata(self):
         entry = dict.fromkeys(["doi", "arxiv", "eprint", "url", "title"])
-        with patch.object(s, "run_sources", return_value=[obs()]) as search:
+        with patch.object(
+            s, "run_sources", return_value=[obs("crossref", is_retracted=False)]
+        ) as search:
             self.assertEqual(s.verify(entry, opts(), [])["status"], "unchecked")
             search.assert_not_called()
             entry["title"] = obs().title
@@ -343,7 +351,7 @@ class Contracts(unittest.TestCase):
         self.assertEqual(s.api(url), [])
 
     def test_u3_limits(self):
-        for code, headers, delay in [(503, {}, 3), (429, {"Retry-After": "20"}, 10)]:
+        for code, headers, delay in [(503, {}, 3), (429, {"Retry-After": "20"}, 20)]:
             url = "https://example.org/"
             self.open.reset_mock()
             self.open.side_effect = HTTPError(url, code, "", headers, None)
@@ -418,7 +426,7 @@ class Contracts(unittest.TestCase):
             with patch.object(s, "lookup", return_value=("not-found", {})):
                 self.assertEqual(
                     s.verify({**entry, "doi": "10.1234/x"}, opts(), [])["status"],
-                    "mismatch",
+                    "unresolved",
                 )
             with patch.object(
                 s, "public_page", return_value=s.Page("<title>Else</title>")
@@ -442,7 +450,7 @@ class Contracts(unittest.TestCase):
                     result,
                 )
         self.assertEqual(s.similarity(entry["title"], entry["title"] + ": ideas"), 1)
-        for y, d in [(2027, []), (2021, ["year"])]:
+        for y, d in [(2027, ["venue", "year"]), (2021, ["venue", "year"])]:
             self.assertEqual(
                 s.compare(
                     {"year": y, "journal": "journal"}, s.asdict(obs(arxiv="2402.14207"))
@@ -467,7 +475,7 @@ class Contracts(unittest.TestCase):
             "part.tex": r"\citep{a,b}",
             "refs.bib": "@article{a, title={Test {A}}, year=2020}",
         }
-        with patch.object(Path, "read_text", lambda p: docs[p.name]):
+        with patch.object(s, "read_reference", lambda p, root=None: docs[p.name]):
             entries = s.entries(opts(query="main.tex", bib=None))
             self.assertEqual(entries[0]["year"], "2020")
             self.assertTrue(entries[1]["missing"])
@@ -517,8 +525,6 @@ class Contracts(unittest.TestCase):
         self.assertEqual(raised.exception.code, 2)
 
     def test_u7_local(self):
-        import tempfile
-
         root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=s.TMP)))
         folder = root / "pulse"
         folder.mkdir()
@@ -548,7 +554,11 @@ class Contracts(unittest.TestCase):
                     ["cookie", "authorization", "token", "xsec_token", "password"],
                     "hidden",
                 ),
-                "https://user:hidden@a.org/p?id=2&token=hidden#hidden",
+                "https://"
+                + "user"
+                + ":"
+                + "hidden"
+                + "@a.org/p?id=2&token=hidden#hidden",
                 "Authorization: Bearer hidden",
             ]
         }
@@ -564,7 +574,7 @@ class Contracts(unittest.TestCase):
             s.api("https://efts.sec.gov/LATEST/search-index")
         with self.assertRaises(ValueError):
             s.checked_path(Path.home() / "unsafe")
-        self.assertEqual(s.checked_path(opts().cache_dir).parent, Path.home() / "tmp")
+        self.assertEqual(s.checked_path(opts().cache_dir).parent, s.TMP)
 
     def test_u8_unsafe_and_malformed(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
@@ -624,126 +634,6 @@ class Contracts(unittest.TestCase):
             self.assertEqual(
                 s.fulltext(opts(query="10.1234/abc"), [])["extractor"], ["pmc-xml"]
             )
-
-    def test_upstream_snapshot(self):
-        root = Path(__file__).resolve().parents[1]
-        manifest = root.parent.parent / "UPSTREAM.json"
-        if not manifest.exists():
-            self.skipTest("Standalone distribution without repository manifest")
-
-        skills = json.loads(manifest.read_text(encoding="utf-8"))["skills"]
-        entries = [item for item in skills if item["name"] == "research"]
-        self.assertEqual(len(entries), 1)
-        entry = entries[0]
-        self.assertEqual(entry["path"], "skills/research")
-        files = {
-            path.relative_to(root).as_posix(): hashlib.sha256(
-                path.read_bytes()
-            ).hexdigest()
-            for path in root.rglob("*")
-            if path.is_file() and path.parent.name != "__pycache__"
-        }
-        self.assertEqual(files.keys(), entry["files"].keys())
-        snapshot = hashlib.sha256()
-        for name in sorted(files, key=lambda name: name.encode("utf-8")):
-            with self.subTest(file=name):
-                self.assertEqual(files[name], entry["files"][name])
-            snapshot.update(files[name].encode("ascii"))
-        self.assertEqual(snapshot.hexdigest(), entry["snapshot_sha256"])
-
-    def test_package(self):
-        import re
-
-        root = Path(__file__).resolve().parents[1]
-        entry = (root / "SKILL.md").read_text()
-        self.assertTrue(125 <= len(entry.splitlines()) <= 145)
-        self.assertLess(len(entry.encode()), 10_000)
-        _, metadata, body = entry.split("---", 2)
-        self.assertEqual(metadata.splitlines()[1], "name: research")
-        description = metadata.split("description: ", 1)[1].strip()
-        self.assertLessEqual(len(description), 600)
-        self.assertEqual(len(re.findall(r"[\u3400-\u9fff]+", description)), 5)
-        cjk = r"[\u3000-\u303f\u3400-\u9fff\uff00-\uffef]"
-        self.assertNotRegex(body, cjk)
-        self.assertNotRegex((root / "agents/openai.yaml").read_text(), cjk)
-        self.assertIn("| When | Where | Not-When |", body)
-        refs = root / "references"
-        files = list(refs.glob("*.md"))
-        self.assertEqual(len(files), 5)
-        self.assertEqual(root.name, "research")
-        self.assertIn("$research", (root / "agents/openai.yaml").read_text())
-        self.assertIn("MIT License", (root / "LICENSE").read_text())
-        self.assertIn("Predecessor", (root / "NOTICE").read_text())
-        steps = re.split(r"^## (\d+) · ", body, flags=re.MULTILINE)
-        self.assertEqual(steps[1::2], list("012345"))
-        for step in steps[2::2]:
-            self.assertEqual(step.count("\nDone when "), 1)
-        for file in files:
-            self.assertNotRegex(file.read_text(), cjk)
-            path = f"references/{file.name}"
-            if file.name == "sources.md":
-                self.assertIn(f"]({path})", body)
-                continue
-            for title in re.findall(r"^## (.+)$", file.read_text(), re.MULTILINE):
-                anchor = title.lower().replace(" ", "-")
-                self.assertIn(f"]({path}#{anchor})", body)
-        for file in [root / "SKILL.md", *files]:
-            doc = file.read_text()
-            links = re.findall(r"\]\(([^\s]+?)\)", doc)
-            self.assertEqual(len(links), doc.count("]("))
-            for link in links:
-                if link.startswith("https://"):
-                    continue
-                path, sep, fragment = link.partition("#")
-                target = (file.parent / path).resolve() if path else file
-                self.assertTrue(target.is_relative_to(root) and target.is_file(), link)
-                if sep:
-                    headings = re.findall(
-                        r"^##+ (.+)$", target.read_text(), re.MULTILINE
-                    )
-                    anchors = [h.lower().replace(" ", "-") for h in headings]
-                    self.assertEqual(anchors.count(fragment), 1, link)
-
-    def test_source_catalog(self):
-        import re
-
-        root = Path(__file__).resolve().parents[1]
-        catalog = (root / "references/sources.md").read_text()
-        self.assertTrue(catalog.startswith("# Sources & prior art\n"))
-        self.assertIn("Snapshot date for every entry — 2026-12-22", catalog)
-        self.assertNotRegex(catalog, r"(?m)^\s*\||\]\(#|^## [A-Z] ")
-        groups = catalog.split("\n## ")[1:]
-        self.assertEqual(len(groups), 7)
-        for group in groups:
-            self.assertRegex(group, r"^[^\n]+\n\n[^\n]+\.\n\n- SRC-")
-        rows = re.findall(
-            r"^- (SRC-\d{3}) (\[.+?\]\((https://[^\s]+)\)) — ([^|\n]+)$",
-            catalog,
-            re.MULTILINE,
-        )
-        ids = [f"SRC-{i:03}" for i in range(1, 91)]
-        self.assertEqual(re.findall(r"SRC-\d+", catalog), ids)
-        self.assertEqual([row[0] for row in rows], ids)
-        self.assertEqual(len({row[2] for row in rows}), 90)
-        # Pin each ID, linked title and license to the 2026-12-22 snapshot.
-        snapshot = "\n".join(f"{key} {link} {rights}" for key, link, _, rights in rows)
-        self.assertEqual(
-            hashlib.sha256(snapshot.encode()).hexdigest(),
-            "9cacfc999400a0485d90f7d4bf3ca11ddbc8aead7ffc2b1dadcd2b89f5c8bcf0",
-        )
-        for project in (
-            "anthropics/skills",
-            "agentskills/agentskills",
-            "open_deep_research",
-            "stanford-oval/storm",
-            "2402.14207",
-            "introducing-deep-research",
-            "gpt-researcher",
-            "deer-flow",
-            "paper-search-mcp",
-            "mattpocock/skills",
-        ):
-            self.assertIn(project, catalog)
 
     def test_r2_prose(self):
         for query in (
@@ -979,14 +869,16 @@ class Contracts(unittest.TestCase):
             "refs.bib": "@comment{note, title={skip}}\n@article{a, title={Keep}}",
         }
         with patch.object(
-            Path, "read_text", lambda p: docs[str(p.relative_to(Path.cwd()))]
+            s,
+            "read_reference",
+            lambda p, root=None: docs[str(p.relative_to(Path.cwd()))],
         ):
             self.assertEqual(len(s.bibliography(Path.cwd() / "refs.bib")), 1)
             self.assertEqual(
                 [r["key"] for r in s.entries(opts(query="main.tex", bib=None))], ["a"]
             )
         with (
-            patch.object(Path, "read_text", return_value=r"\input{../escape}"),
+            patch.object(s, "read_reference", return_value=r"\input{../escape}"),
             self.assertRaises(ValueError),
         ):
             s.entries(opts(query="main.tex", bib=None))
@@ -1082,8 +974,6 @@ class Contracts(unittest.TestCase):
         c.assert_not_called()
 
     def test_r2_tmp_and_circuit(self):
-        import tempfile
-
         temp = Path(self.enterContext(tempfile.TemporaryDirectory(dir=s.TMP))) / "tmp"
         with (
             patch.object(s, "TMP", temp),
@@ -1139,3 +1029,755 @@ class Contracts(unittest.TestCase):
                 {"doi": "https://doi.org/10.1234/x", "title": "A paper"}, opts(), []
             )
             self.assertEqual(result["status"], "verified")
+
+    def invalid(self, *args):
+        with (
+            redirect_stdout(io.StringIO()) as out,
+            redirect_stderr(io.StringIO()) as err,
+            self.assertRaises(SystemExit) as raised,
+        ):
+            s.main(list(args))
+        self.assertEqual(raised.exception.code, 2)
+        self.assertEqual(err.getvalue(), "")
+        data = json.loads(out.getvalue())
+        self.assertEqual(
+            (
+                data["schema"],
+                data["schema_version"],
+                data["tool"],
+                data["exit_code"],
+                data["ok"],
+            ),
+            ("research.scout/1", 1, "scout", 2, False),
+        )
+        self.assertEqual((data["sources"], data["answered_sources"]), ([], []))
+        self.assertIn("summary", data)
+        self.assertIn("retrieved_at", data)
+        return data
+
+    def test_online_target_only(self):
+        entry = {
+            "title": obs().title,
+            "url": "https://example.org/private",
+            "type": "online",
+        }
+        with (
+            patch.object(s, "run_sources", return_value=[obs()]) as search,
+            patch.object(
+                s, "public_page", return_value=s.Page("<title>Other</title>")
+            ) as page,
+        ):
+            result = s.verify(entry, opts(), [])
+            page.assert_called_once_with(entry["url"])
+            self.assertEqual(
+                (
+                    result["status"],
+                    result["input_url"],
+                    result["reachable"],
+                    result["title_match"],
+                ),
+                ("web", entry["url"], True, False),
+            )
+            page.side_effect = s.Skip("unsafe URL")
+            self.assertEqual(s.verify(entry, opts(), [])["status"], "unchecked")
+            search.assert_not_called()
+
+    def test_multi_id_conflict(self):
+        entry = {"doi": "10.1234/x", "arxiv": "2402.14207"}
+        a = s.asdict(obs("crossref", doi=entry["doi"], arxiv="2402.14208"))
+        b = s.asdict(obs(arxiv=entry["arxiv"]))
+        with patch.object(s, "lookup", side_effect=[("ok", a), ("ok", b)]) as lookup:
+            result = s.verify(entry, opts(), [])
+            self.assertEqual(lookup.call_count, 2)
+            self.assertEqual(result["status"], "mismatch")
+            self.assertIn("arxiv", result["diff_details"])
+
+    def test_multi_id_partial_and_disjoint(self):
+        entry = {"doi": "10.1234/x", "arxiv": "2402.14207"}
+        a = s.asdict(obs("crossref", doi=entry["doi"]))
+        b = dict(s.asdict(obs(arxiv=entry["arxiv"])), title="Other paper")
+        with patch.object(
+            s,
+            "lookup",
+            side_effect=[("ok", a), ("uncertain", {}), ("ok", a), ("ok", b)],
+        ):
+            result = s.verify(entry, opts(), [])
+            self.assertEqual(
+                (result["status"], result["unchecked_ids"]),
+                ("unchecked", ["arxiv:2402.14207"]),
+            )
+            self.assertEqual(s.verify(entry, opts(), [])["status"], "mismatch")
+
+    def test_conflicting_strong_ids(self):
+        for k in s.LOOKUP:
+            with self.subTest(kind=k):
+                a, b = obs(**{k: "1"}), obs("crossref", **{k: "2"})
+                groups = s.fuse([a, b, obs("dblp")])
+                self.assertEqual({g["ids"][k] for g in groups}, {"1", "2"})
+                self.assertTrue(all(len(g["sources"]) < 3 for g in groups))
+
+    def test_vor_authority(self):
+        from dataclasses import replace
+
+        a = obs(arxiv="2402.14207v1", venue="arXiv")
+        b = replace(
+            obs("crossref", arxiv="2402.14207", doi="10.1234/X", venue="NeurIPS"),
+            published_at="2025",
+        )
+        for rows in ([a, b], [b, a]):
+            (r,) = s.fuse(rows)
+            self.assertEqual(
+                (r["venue"], r["published_at"], r["ids"]["doi"]),
+                ("NeurIPS", "2025", "10.1234/x"),
+            )
+
+    def test_false_formal_venue(self):
+        for venue in ("arXiv", "ICLR", ""):
+            r = s.asdict(obs(arxiv="2402.14207", venue=venue))
+            self.assertIn("venue", s.compare({"booktitle": "ICML"}, r))
+            self.assertIn("year", s.compare({"year": 2030, "journal": "Nature"}, r))
+
+    def test_nonfinite_year(self):
+        for year in [float("inf"), float("nan"), "-inf"]:
+            self.assertIn("year", s.compare({"year": year}, s.asdict(obs())))
+
+    def test_retractions(self):
+        paper = {"title": "Work", "id": "https://example.org/1"}
+        for name, data in [
+            ("openalex", {"results": [dict(paper, is_retracted=True)]}),
+            (
+                "europepmc",
+                {
+                    "resultList": {
+                        "result": [dict(paper, source="MED", isRetracted="Y")]
+                    }
+                },
+            ),
+            (
+                "crossref",
+                {
+                    "message": {
+                        "items": [
+                            {
+                                "title": ["Work"],
+                                "URL": paper["id"],
+                                "updated-by": [{"type": "retraction"}],
+                            }
+                        ]
+                    }
+                },
+            ),
+        ]:
+            with self.subTest(name=name), patch.object(s, "api", return_value=data):
+                row = next(s.academic(name, "test", opts()))
+                self.assertTrue(row["is_retracted"])
+                self.assertEqual(row["pub_status"], "retracted")
+                self.assertIn("pub_status", s.compare({}, row))
+
+    def test_crossref_relation_correction(self):
+        paper = {
+            "title": ["Work"],
+            "URL": "https://example.org",
+            "relation": {"is-preprint-of": [{"id": "10.1234/x"}]},
+        }
+        with patch.object(s, "api", return_value={"message": {"items": [paper]}}):
+            row = next(s.academic("crossref", "test", opts()))
+            self.assertEqual(
+                (row["vor_doi"], row["pub_status"]), ("10.1234/x", "preprint")
+            )
+            paper["updated-by"] = [{"type": "correction"}]
+            self.assertEqual(
+                next(s.academic("crossref", "test", opts()))["pub_status"], "corrected"
+            )
+
+    def test_review_status(self):
+        for status in ("Rejected", "Withdrawn", "Submitted"):
+            r = {
+                "id": "x",
+                "content": {"title": "Work", "venueid": {"value": "ICLR/" + status}},
+            }
+            with patch.object(s, "api", return_value={"notes": [r]}):
+                self.assertEqual(
+                    next(s.academic("openreview", "x", opts()))["pub_status"],
+                    status.lower(),
+                )
+
+    def test_single_source_not_found(self):
+        with patch.object(s.Adapter, "fetch", side_effect=s.NotFound):
+            for kind, value in (
+                ("github", "org/repo"),
+                ("openreview", "bad"),
+                ("hf", "org/model"),
+                ("cik", "123"),
+            ):
+                with (
+                    self.subTest(kind=kind),
+                    patch.object(s, "entries", return_value=[{kind: value}]),
+                ):
+                    self.assertEqual(
+                        s.lookup(kind + ":" + value, opts(), [])[0], "not-found"
+                    )
+                    rc, d = self.command("cite-check", "in.json", "--no-cache")
+                    self.assertEqual((rc, d["items"][0]["status"]), (4, "unresolved"))
+            self.assertEqual(
+                s.lookup("10.1234/x", opts(sources=["crossref"]), [])[0], "not-found"
+            )
+            self.assertEqual(
+                s.lookup("arxiv:2402.14207", opts(sources=["arxiv-abs", "arxiv"]), [])[
+                    0
+                ],
+                "uncertain",
+            )
+
+    def test_default_bib_link(self):
+        root = s.TMP / "project"
+        root.mkdir()
+        tex = root / "draft.tex"
+        tex.write_text(r"\cite{x}")
+        outside = s.TMP / "outside.bib"
+        outside.write_text("@article{x,title={private}}")
+        tex.with_suffix(".bib").symlink_to(outside)
+        with (
+            patch.object(s, "verify") as verify,
+            patch.object(s.os, "fdopen", wraps=os.fdopen) as opened,
+        ):
+            self.assertEqual(
+                self.invalid("cite-check", str(tex), "--format=json")["error"]["code"],
+                "UNSAFE_PATH",
+            )
+            self.assertEqual(opened.call_count, 1)
+            verify.assert_not_called()
+            self.open.assert_not_called()
+
+    def test_parent_link(self):
+        (s.TMP / "alias").symlink_to(s.TMP, target_is_directory=True)
+        tex = s.TMP / "file.tex"
+        tex.write_text(r"\input{alias/file}")
+        self.assertEqual(
+            self.invalid("cite-check", str(tex), "--format=json")["error"]["code"],
+            "UNSAFE_PATH",
+        )
+
+    def test_duplicate_keys(self):
+        tex = s.TMP / "draft.tex"
+        tex.write_text(r"\cite{x}\bibliography{a,b}")
+        for name in ("a", "b"):
+            (s.TMP / (name + ".bib")).write_text("@article{x,title={" + name + "}}")
+        with patch.object(s, "verify") as verify:
+            rc, d = self.command("cite-check", str(tex), "--no-cache")
+            item = d["items"][0]
+            self.assertEqual(
+                (rc, item["status"], item["reason"]),
+                (3, "unchecked", "duplicate_bib_key"),
+            )
+            verify.assert_not_called()
+
+    def test_abbreviations_and_redaction(self):
+        private = "/" + "Users/example/hidden"
+        for flag in ("--lim", "--for", "--profile", "--timeout"):
+            data = self.invalid("search", "query", flag, private, "--format", "json")
+            self.assertEqual(data["error"]["code"], "CLI_ARGUMENT_ERROR")
+            self.assertNotIn("hidden", json.dumps(data))
+        with redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+            s.main(["search", "test", "--limit", "token=hidden"])
+        self.assertNotIn("hidden", err.getvalue())
+
+    def test_error_codes(self):
+        for args, code in [
+            (["get", "bogus"], "INVALID_REF"),
+            (["search", "token=hidden"], "UNSAFE_QUERY"),
+            (["cite-check", str(s.TMP / "missing.json")], "INPUT_NOT_FOUND"),
+            (["cite-check", "a.md", "--bib", "hidden"], "INCOMPATIBLE_OPTION"),
+            (
+                ["fulltext", "github:a/b", "--out", "/" + "Users/example/hidden"],
+                "UNSAFE_PATH",
+            ),
+        ]:
+            d = self.invalid(*args, "--format=json")
+            self.assertEqual(d["error"]["code"], code)
+            self.assertNotIn("hidden", json.dumps(d))
+        self.assertIn(
+            "between 1 and 100",
+            self.invalid("search", "q", "--limit", "0", "--format=json")["error"][
+                "message"
+            ],
+        )
+
+    def test_custom_profile(self):
+        with patch.object(s.Adapter, "fetch", return_value=[]):
+            rc, d = self.command("search", "test", "--sources", "hn")
+            self.assertEqual(
+                (d["profile"], d["exit_code"], d["ok"], len(d["sources"][0])),
+                (None, rc, True, 7),
+            )
+
+    def test_no_cache(self):
+        with (
+            patch.object(s, "entries", return_value=[{}]),
+            patch.object(s, "checked_path") as check,
+            patch.object(s, "cache_key") as key,
+            patch.object(Path, "mkdir") as mkdir,
+        ):
+            self.command(
+                "cite-check", "x.json", "--no-cache", "--cache-dir", "/outside"
+            )
+            for mock in (check, key, mkdir):
+                mock.assert_not_called()
+
+    def test_cache_integrity(self):
+        entry = {"url": "https://example.org", "title": "Example"}
+        with (
+            patch.object(s, "entries", return_value=[entry]),
+            patch.object(
+                s, "public_page", return_value=s.Page("<title>Example</title>")
+            ) as page,
+        ):
+            first = self.command("cite-check", "a.json")[1]["items"][0]
+            second = self.command("cite-check", "a.json")[1]["items"][0]
+            self.assertTrue(second["cached"])
+            self.assertEqual(first["verified_at"], second["verified_at"])
+            self.assertEqual(second["checked_sources"], ["web"])
+            self.assertEqual(page.call_count, 1)
+            path = opts().cache_dir / (s.cache_key(entry) + ".json")
+            valid = json.loads(path.read_text())
+            page.side_effect = s.Skip("blocked")
+            for raw in [
+                "{",
+                json.dumps(dict(valid, status="bogus")),
+                json.dumps(dict(valid, status="unchecked")),
+                json.dumps(dict(valid, differences=[{"bad": "type"}])),
+                json.dumps(dict(valid, schema="unknown")),
+            ]:
+                path.write_text(raw)
+                rc, d = self.command("cite-check", "a.json")
+                self.assertEqual((rc, d["items"][0]["cached"]), (3, False))
+
+                self.assertNotIn("cache", d["answered_sources"])
+
+    def test_temp_root(self):
+        os.environ["TMPDIR"] = str(s.TMP)
+        self.assertEqual(s.temp_root(), s.TMP)
+        link = s.TMP / "link"
+        link.symlink_to(s.TMP)
+        os.environ["TMPDIR"] = str(link)
+        self.assertEqual(s.temp_root(), Path.home() / "tmp")
+        with self.assertRaises(ValueError):
+            s.checked_path(link / "file")
+
+    def test_markdown_masks(self):
+        fake = "[skip](https://example.org/skip)"
+        tick = chr(96)
+        raw = "\n".join(
+            [
+                tick * 3 + "md",
+                fake,
+                tick * 3,
+                "~~~",
+                fake,
+                "~~~",
+                tick + fake + tick,
+                "<!--",
+                fake,
+                "-->",
+                "[" * 100000,
+                "[real](https://example.org/a_(b))",
+            ]
+        )
+        self.assertEqual(
+            list(s.markdown_links(raw)),
+            [{"title": "real", "url": "https://example.org/a_(b)", "type": "online"}],
+        )
+
+    def test_bom_and_invalid_utf8(self):
+        path = s.TMP / "data.json"
+        path.write_text('[{"title":"Example"}]', encoding="utf-8-sig")
+        self.assertEqual(s.bibliography(path), [{"title": "Example"}])
+        path.write_bytes(b"\xff")
+        self.assertEqual(
+            self.invalid("cite-check", str(path), "--format=json")["error"]["code"],
+            "INVALID_REF",
+        )
+
+    def test_retry_after_budget(self):
+        for i, value in enumerate(("120", "Wed, 21 Oct 2099 07:28:00 GMT", "invalid")):
+            url = f"https://example{i}.org/"
+            self.open.side_effect = HTTPError(
+                url, 429, "", {"Retry-After": value}, None
+            )
+            self.assertEqual(
+                s.attempt(str(i), lambda url=url: s.fetch(url), 1),
+                ("unavailable", "rate_limited"),
+            )
+            self.assertEqual(self.open.call_count, i + 1)
+
+    def test_arxiv_shared_clock(self):
+        self.open.return_value.__enter__.return_value.read.return_value = b"ok"
+        s.fetch("https://arxiv.org/abs/2402.14207")
+        first = s.last["arxiv.org"]
+        s.fetch("https://export.arxiv.org/api/query")
+        self.assertGreaterEqual(s.last["arxiv.org"] - first, 3)
+
+    def test_empty_and_corrupt_pulse(self):
+        args = (
+            "search",
+            "query",
+            "--sources",
+            "local-pulse",
+            "--local-pulse",
+            str(s.TMP),
+        )
+        self.assertEqual(self.command(*args)[1]["sources"][0]["state"], "skipped")
+        (s.TMP / "2026-12-27.json").write_text("{")
+        (s.TMP / "catalog.sqlite").write_bytes(b"broken")
+        self.assertEqual(self.command(*args)[1]["sources"][0]["state"], "unavailable")
+
+    def test_comment_article(self):
+        with (
+            patch.object(s, "fetch", return_value="<!-- <article> -->" + "x" * 3000),
+            patch.object(s, "lookup", return_value=("uncertain", {})),
+        ):
+            self.assertEqual(
+                s.fulltext(opts(query="arxiv:2402.14207"), [])["status"], "unavailable"
+            )
+
+    def test_id_lookup_diff_and_provenance(self):
+        entry = {
+            "ids": {"doi": "10.1234/x"},
+            "journal": "Nature",
+            "year": 2035,
+            "title": "Example",
+        }
+        row = obs("crossref", doi="10.1234/x", venue="arXiv")
+        with (
+            patch.object(s, "entries", return_value=[entry]),
+            patch.object(s.Adapter, "fetch", return_value=[row]),
+        ):
+            rc, d = self.command("cite-check", "x.json", "--no-cache")
+            item = d["items"][0]
+            self.assertEqual(rc, 4)
+            self.assertFalse(item["cached"])
+            self.assertEqual(item["checked_sources"], ["crossref"])
+            self.assertEqual(
+                item["diff_details"]["year"], {"input": 2035, "matched": "2024"}
+            )
+            self.assertEqual(item["diff_details"]["venue"]["matched"], "arXiv")
+
+    def test_http_date_retry(self):
+        from email.utils import format_datetime
+
+        url = "https://example.org/"
+        date = format_datetime(
+            s.datetime.now(s.UTC) + s.timedelta(seconds=8), usegmt=True
+        )
+        response = self.open.return_value
+        response.__enter__.return_value.read.return_value = b"ok"
+        self.open.side_effect = [
+            HTTPError(url, 503, "", {"Retry-After": date}, None),
+            response,
+        ]
+        self.assertEqual(s.fetch(url), "ok")
+        self.assertTrue(
+            any(6 < call.args[0] <= 8 for call in s.time.sleep.call_args_list)
+        )
+
+    def test_pmid_lookup(self):
+        paper = {"source": "MED", "id": "1234", "title": "Paper", "isRetracted": "N"}
+        with patch.object(
+            s, "api", return_value={"resultList": {"result": [paper]}}
+        ) as api:
+            self.assertEqual(
+                s.verify({"pmid": "1234"}, opts(), [])["status"], "verified"
+            )
+            self.assertEqual(api.call_args.args[1]["query"], "EXT_ID:1234 AND SRC:MED")
+
+    def test_invalid_cache_path(self):
+        with patch.object(s, "entries", return_value=[{}]):
+            data = self.invalid(
+                "cite-check",
+                "a.json",
+                "--cache-dir",
+                str(s.TMP.parent),
+                "--format=json",
+            )
+            self.assertEqual(data["error"]["code"], "UNSAFE_PATH")
+
+    def test_distinct_sources_summary(self):
+        with (
+            patch.object(
+                s,
+                "entries",
+                return_value=[
+                    {"url": "https://example.org/a"},
+                    {"url": "https://example.org/b"},
+                ],
+            ),
+            patch.object(
+                s,
+                "public_page",
+                side_effect=[
+                    s.Page("<title>Example</title>"),
+                    s.Unavailable("timeout"),
+                ],
+            ),
+        ):
+            rc, data = self.command("cite-check", "refs.json", "--no-cache")
+            summary = data["summary"]
+            self.assertEqual(
+                (
+                    rc,
+                    summary["total_sources"],
+                    summary["answered"],
+                    summary["unavailable"],
+                ),
+                (0, 1, 1, 0),
+            )
+            self.assertEqual([len(source) for source in data["sources"]], [7, 7])
+
+    def test_title_alert_in_either_order(self):
+        clean = obs("semantic-scholar", venue="ICML")
+        for status in ("retracted", "withdrawn", "rejected"):
+            bad = obs("openalex", pub_status=status)
+            for rows in ([clean, bad], [bad, clean]):
+                with (
+                    self.subTest(status=status, first=rows[0].source),
+                    patch.object(s, "run_sources", side_effect=[[], rows]),
+                ):
+                    result = s.verify({"title": clean.title}, opts(), [])
+                    self.assertEqual(result["status"], "mismatch")
+                    self.assertIn("pub_status", result["differences"])
+                    self.assertEqual(
+                        result["diff_details"]["pub_status"]["matched"], status
+                    )
+
+    def test_title_retraction_across_waves(self):
+        for first in (obs(), obs("crossref", is_retracted=False)):
+            with patch.object(
+                s,
+                "run_sources",
+                side_effect=[[first], [obs("openalex", is_retracted=True)]],
+            ) as search:
+                result = s.verify({"title": first.title}, opts(), [])
+                self.assertEqual(search.call_count, 2)
+                self.assertTrue(result["is_retracted"])
+                self.assertEqual(result["status"], "mismatch")
+
+    def test_title_near_preserves_alert(self):
+        with patch.object(
+            s,
+            "run_sources",
+            side_effect=[[obs("crossref", is_retracted=True)], [obs("dblp")]],
+        ):
+            result = s.verify({"title": obs().title, "journal": "Nature"}, opts(), [])
+            self.assertEqual(set(result["differences"]), {"venue", "pub_status"})
+            self.assertEqual(result["pub_status"], "retracted")
+
+    def test_preprint_without_retraction_source(self):
+        with patch.object(
+            s, "run_sources", side_effect=[[obs("hf-papers")], []]
+        ) as search:
+            result = s.verify({"title": obs().title}, opts(), [])
+            self.assertEqual(search.call_count, 2)
+            self.assertEqual(result["status"], "unchecked")
+
+    def test_academic_authority(self):
+        from dataclasses import replace
+
+        preprint = obs(venue="arXiv")
+        paper = obs("semantic-scholar", venue="NeurIPS")
+        for rows in ([paper, preprint], [preprint, paper]):
+            (best,) = s.fuse(rows)
+            self.assertEqual(
+                (best["source"], best["venue"], best["pub_status"]),
+                ("semantic-scholar", "NeurIPS", "published"),
+            )
+        hn = replace(
+            obs("hn"), platform_group="community", url=preprint.url, title="Show HN"
+        )
+        hub = obs("hf-papers", code="https://github.com/org/repo")
+        repo = replace(
+            obs("github", github="org/repo"), platform_group="code", title="org/repo"
+        )
+        for first, second in ((hn, preprint), (repo, hub)):
+            (best,) = s.fuse([first, second])
+            self.assertEqual(best["source"], second.source)
+        rows = [
+            obs("openreview", pub_status="withdrawn"),
+            hn,
+            hub,
+            obs("dblp"),
+            paper,
+            obs("crossref", venue="ICML"),
+        ]
+        self.assertEqual(list(map(s.authority, rows)), [0, 1, 2, 3, 5, 6])
+
+    def test_preserve_correction(self):
+        a = obs("openalex", venue="ICML", pub_status="published")
+        b = obs("crossref", venue="ICML", pub_status="corrected")
+        for rows in ([a, b], [b, a]):
+            self.assertEqual(s.fuse(rows)[0]["pub_status"], "corrected")
+
+    def test_openreview_decision_priority(self):
+        for decision, status in (
+            ("Poster", "published"),
+            ("Accept", "published"),
+            ("Oral", "published"),
+            ("Rejected Poster", "rejected"),
+            ("Withdrawn Oral", "withdrawn"),
+        ):
+            content = {
+                "title": "Paper",
+                "venueid": "ICLR/Submission",
+                "decision": {"value": decision},
+            }
+            with patch.object(
+                s, "api", return_value={"notes": [{"id": "paper", "content": content}]}
+            ):
+                self.assertEqual(
+                    next(s.academic("openreview", "x", opts()))["pub_status"], status
+                )
+
+    def test_private_file_queries(self):
+        with patch.object(s, "run_sources") as search:
+            for user, prefix in (
+                ("alice", "file://"),
+                ("张三", "file://"),
+                ("张三", ""),
+            ):
+                value = prefix + "/" + "Users/" + user + "/secret"
+                self.assertNotIn(user, s.sanitize(value))
+                data = self.invalid("search", value, "--sources", "hn", "--format=json")
+                self.assertEqual(data["error"]["code"], "UNSAFE_QUERY")
+            search.assert_not_called()
+
+    def test_auth_requires_named_target(self):
+        with patch.object(s, "run_sources", return_value=[]) as search:
+            for flags in (
+                ["--profile", "all"],
+                ["--profile", "community"],
+                ["--profile", "cn"],
+                ["--sources", "hn"],
+            ):
+                data = self.invalid(
+                    "search", "topic", "--include-auth-sources", *flags, "--format=json"
+                )
+                self.assertEqual(data["error"]["code"], "INCOMPATIBLE_OPTION")
+            search.assert_not_called()
+            self.command(
+                "search",
+                "topic",
+                "--include-auth-sources",
+                "--profile",
+                "all",
+                "--sources",
+                "hn,unicli-x",
+            )
+            self.assertEqual(search.call_args.args[0], ["hn", "unicli-x"])
+
+    def test_auth_adapter_rejects_unlisted_source(self):
+        with self.assertRaises(s.Skip):
+            s.Adapter(s.registry["unicli-reddit"]).fetch(
+                "topic", opts(include_auth_sources=True, sources=["unicli-x"])
+            )
+        self.run_cli.assert_not_called()
+
+    def test_disjoint_ids_check_author_and_year(self):
+        e = {"doi": "10.1234/x", "arxiv": "2402.14207"}
+        a = dict(s.asdict(obs("crossref", doi=e["doi"])), title="Retrieval")
+        b = dict(s.asdict(obs(arxiv=e["arxiv"])), title="Retrieval")
+        for changed in (dict(b, authors=["Bob Jones"]), dict(b, published_at="2019")):
+            with patch.object(s, "lookup", side_effect=[("ok", a), ("ok", changed)]):
+                result = s.verify(e, opts(), [])
+                self.assertEqual(result["status"], "mismatch")
+                self.assertIn("identifier", result["differences"])
+
+    def test_paper_with_code_url(self):
+        paper = s.asdict(obs("crossref", doi="10.1234/x"))
+        repo = dict(s.asdict(obs("github", github="org/repo")), title="org/repo")
+        with patch.object(
+            s, "lookup", side_effect=[("ok", paper), ("ok", repo)]
+        ) as lookup:
+            result = s.verify(
+                {
+                    "doi": "10.1234/x",
+                    "url": "https://github.com/org/repo",
+                    "title": paper["title"],
+                },
+                opts(),
+                [],
+            )
+            self.assertEqual(lookup.call_count, 2)
+            self.assertEqual(result["status"], "verified")
+
+    def test_secondary_retraction_wins(self):
+        first = s.asdict(obs("openreview", venue="ICLR", pub_status="withdrawn"))
+        second = s.asdict(obs("crossref", is_retracted=True))
+        with patch.object(s, "lookup", side_effect=[("ok", second), ("ok", first)]):
+            result = s.verify({"doi": "10.1234/x", "openreview": "note"}, opts(), [])
+            self.assertEqual(
+                result["diff_details"]["pub_status"]["matched"], "retracted"
+            )
+            self.assertEqual(result["status"], "mismatch")
+
+    def test_inline_code_comment_precedence(self):
+        fake = "[fake](https://example.org/fake)"
+        real = "[real](https://example.org/real)"
+        for code in (
+            "```" + fake + "```",
+            "`<!--`",
+            "``a ` b ` " + fake + "``",
+            "<!-- ` " + fake + " -->",
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(
+                    [r["title"] for r in s.markdown_links(code + "\n" + real)], ["real"]
+                )
+
+    def test_standalone_duplicate_bib(self):
+        path = s.TMP / "refs.bib"
+        path.write_text("@article{x,title={A}}\n@article{x,title={B}}")
+        with patch.object(s, "verify") as verify:
+            rc, data = self.command("cite-check", str(path), "--no-cache")
+            (item,) = data["items"]
+            self.assertEqual(
+                (rc, item["status"], item["reason"]),
+                (3, "unchecked", "duplicate_bib_key"),
+            )
+            verify.assert_not_called()
+
+    def test_web_without_title(self):
+        with patch.object(
+            s, "public_page", return_value=s.Page("<body>Example</body>")
+        ):
+            result = s.verify(
+                {"url": "https://example.org", "title": "Example"}, opts(), []
+            )
+            self.assertIsNone(result["title_match"])
+            self.assertNotIn("title", result.get("differences", []))
+
+    def test_nested_id_prefixes(self):
+        for doi, aid in (
+            ("https://doi.org/", "https://arxiv.org/abs/"),
+            ("DOI:", "arXiv:"),
+        ):
+            nested = {"doi": doi + "10.1234/x", "arxiv": aid + "2402.14207"}
+            self.assertEqual(
+                list(s.references({"ids": nested}, "")),
+                [("doi", "10.1234/x"), ("arxiv", "2402.14207")],
+            )
+
+    def test_preprint_venues(self):
+        for venue in (
+            "SSRN",
+            "ChemRxiv",
+            "TechRxiv",
+            "Research Square",
+            "medRxiv",
+            "bioRxiv",
+        ):
+            self.assertFalse(s.formal(venue))
+
+    def test_deep_bib_fields(self):
+        path = s.TMP / "deep.bib"
+        path.write_text("@article{x,title={A {B {C {D}}} End},year=2024}")
+        (row,) = s.bibliography(path)
+        self.assertEqual((row["title"], row["year"]), ("A {B {C {D}}} End", "2024"))

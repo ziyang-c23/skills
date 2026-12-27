@@ -16,7 +16,7 @@
 
 ### Research & Discovery
 
-- [research](skills/research/SKILL.md) — Verify claims, compare technologies, review literature and audit citations.
+- [research](skills/research/SKILL.md) — 核查事实、对比技术、综述文献与审计引文，用离线 L0 门禁检查报告。
 
 ## In Progress / 待整理技能池（40 套）
 
