@@ -32,12 +32,13 @@ Usage
         [--output-dir DIR] [--formats md,html,pdf] [--layout split|stacked]
         [--source-lang en|zh] [--shared-assets-dir DIR ...] [--macros FILE]
         [--chrome PATH] [--katex-archive FILE] [--katex-dir DIR] [--no-katex]
-        [--log-path FILE] [--strict]
+        [--single-file] [--log-path FILE] [--strict]
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import html
 import json
@@ -91,6 +92,23 @@ _SAFE_DATA_IMAGE_RE = re.compile(
 )
 _CTRL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]")
 _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
+_INLINE_IMAGE_MIMES: dict[str, str] = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".avif": "image/avif",
+}
+_INLINE_FONT_MIMES: dict[str, str] = {
+    ".woff2": "font/woff2",
+    ".woff": "font/woff",
+    ".ttf": "font/ttf",
+    ".otf": "font/otf",
+}
+_FONT_FACE_RE = re.compile(r"@font-face\s*\{([^}]*)\}", re.IGNORECASE)
+_CSS_SRC_PROP_RE = re.compile(r"(src\s*:\s*)([^;]+)", re.IGNORECASE)
+_CSS_URL_RE = re.compile(r"url\(\s*['\"]?([^)'\"\s]+)['\"]?\s*\)", re.IGNORECASE)
 
 
 class BilingualError(RuntimeError):
@@ -1086,6 +1104,136 @@ def _install_katex_assets(
     return False
 
 
+def _read_katex_files_from_archive(archive_path: Path) -> dict[str, bytes] | None:
+    """Safely read bundled KaTeX tar.gz archive entries into memory without writing to disk."""
+    if not archive_path.is_file():
+        return None
+    files: dict[str, bytes] = {}
+    with tarfile.open(archive_path, "r:gz") as tf:
+        for member in tf.getmembers():
+            if member.issym() or member.islnk() or member.isdev() or member.isfifo():
+                raise BilingualError(
+                    f"unsafe non-regular entry in KaTeX archive: {member.name!r}"
+                )
+            posix = PurePosixPath(member.name)
+            if posix.is_absolute() or ".." in posix.parts:
+                raise BilingualError(
+                    f"unsafe path traversal in KaTeX archive: {member.name!r}"
+                )
+            parts = [p for p in posix.parts if p not in ("", ".")]
+            if parts and parts[0] == "katex":
+                parts = parts[1:]
+            if not parts or not member.isfile():
+                continue
+            extracted = tf.extractfile(member)
+            if extracted is None:
+                continue
+            with extracted:
+                files["/".join(parts)] = extracted.read()
+    if "katex.min.css" not in files or "katex.min.js" not in files:
+        raise BilingualError(
+            f"KaTeX archive missing katex.min.css or katex.min.js: {archive_path}"
+        )
+    return files
+
+
+def _read_katex_files_from_dir(katex_dir: Path) -> dict[str, bytes] | None:
+    """Safely read an unpacked local KaTeX directory into memory (rejecting symlinks)."""
+    src_root = katex_dir.resolve()
+    if not (src_root / "katex.min.css").is_file() or not (src_root / "katex.min.js").is_file():
+        return None
+    files: dict[str, bytes] = {}
+    for entry in src_root.rglob("*"):
+        if entry.is_symlink():
+            raise BilingualError(f"refusing symlink inside --katex-dir: {entry}")
+        if entry.is_file():
+            files[entry.relative_to(src_root).as_posix()] = entry.read_bytes()
+    return files
+
+
+def _escape_inline_tag(content: str, tag: str) -> str:
+    """Prevent premature closing of an inline <style> or <script> element."""
+    return re.sub(rf"</({re.escape(tag)})", r"<\/\1", content, flags=re.IGNORECASE)
+
+
+def _inline_katex_css_fonts(css_text: str, katex_files: dict[str, bytes]) -> str:
+    """Replace @font-face font URLs in KaTeX CSS with base64 data URIs.
+
+    Prefers woff2 when present for a given @font-face to keep single-file HTML compact,
+    and drops unavailable relative fallback font entries so zero external URLs remain.
+    """
+
+    def repl_font_face(face_match: re.Match[str]) -> str:
+        body = face_match.group(1)
+
+        def repl_src(src_match: re.Match[str]) -> str:
+            prefix, raw_value = src_match.group(1), src_match.group(2)
+            entries = [part.strip() for part in raw_value.split(",") if part.strip()]
+            inlined_by_ext: list[tuple[str, str]] = []
+            passthrough: list[str] = []
+
+            for entry in entries:
+                url_match = _CSS_URL_RE.search(entry)
+                if not url_match:
+                    passthrough.append(entry)
+                    continue
+                raw_url = url_match.group(1).strip()
+                if raw_url.lower().startswith("data:"):
+                    passthrough.append(entry)
+                    continue
+                clean_path = raw_url.split("#", 1)[0].split("?", 1)[0]
+                posix = PurePosixPath(clean_path)
+                if posix.is_absolute() or ".." in posix.parts:
+                    continue
+                norm = "/".join(p for p in posix.parts if p not in ("", "."))
+                ext = posix.suffix.lower()
+                mime = _INLINE_FONT_MIMES.get(ext)
+                font_bytes = katex_files.get(norm)
+                if mime and font_bytes is not None:
+                    b64 = base64.b64encode(font_bytes).decode("ascii")
+                    data_url = f"url(data:{mime};base64,{b64})"
+                    updated = (
+                        entry[: url_match.start()] + data_url + entry[url_match.end() :]
+                    )
+                    inlined_by_ext.append((ext, updated))
+
+            woff2_entries = [item for ext, item in inlined_by_ext if ext == ".woff2"]
+            chosen_inlined = (
+                woff2_entries if woff2_entries else [item for _, item in inlined_by_ext]
+            )
+            final_entries = passthrough + chosen_inlined
+            if not final_entries:
+                return src_match.group(0)
+            return prefix + ",".join(final_entries)
+
+        updated_body = _CSS_SRC_PROP_RE.sub(repl_src, body)
+        return "@font-face{" + updated_body + "}"
+
+    return _FONT_FACE_RE.sub(repl_font_face, css_text)
+
+
+def _load_katex_inline_bundle(
+    katex_archive: Path | None = None,
+    katex_dir: Path | None = None,
+) -> tuple[str, str, str] | None:
+    """Load KaTeX CSS (with inlined fonts), katex.min.js, and auto-render.min.js for --single-file."""
+    files: dict[str, bytes] | None = None
+    if katex_dir is not None:
+        files = _read_katex_files_from_dir(katex_dir)
+    elif katex_archive is not None:
+        files = _read_katex_files_from_archive(katex_archive)
+    if not files:
+        return None
+    css_raw = files["katex.min.css"].decode("utf-8")
+    inlined_css = _escape_inline_tag(_inline_katex_css_fonts(css_raw, files), "style")
+    katex_js = _escape_inline_tag(files["katex.min.js"].decode("utf-8"), "script")
+    ar_bytes = files.get("auto-render.min.js") or files.get("contrib/auto-render.min.js")
+    auto_render_js = (
+        _escape_inline_tag(ar_bytes.decode("utf-8"), "script") if ar_bytes else ""
+    )
+    return inlined_css, katex_js, auto_render_js
+
+
 def _section_id(index: int) -> str:
     return f"section-{index}"
 
@@ -1100,6 +1248,7 @@ def render_html(
     katex_dir: Path | None = None,
     image_map: dict[str, str] | None = None,
     macros: dict[str, str] | None = None,
+    single_file: bool = False,
 ) -> Path:
     meta = document.meta
     layout = layout or meta.get("layout", "split")
@@ -1109,9 +1258,17 @@ def render_html(
     title_zh = meta.get("title_zh") or meta.get("title_en") or "Bilingual paper"
     title_en = meta.get("title_en") or title_zh
     css = DEFAULT_CSS.read_text(encoding="utf-8")
-    katex_available = _install_katex_assets(
-        output_dir, katex_archive=katex_archive, katex_dir=katex_dir
-    )
+    katex_inline_bundle: tuple[str, str, str] | None = None
+    katex_available = False
+    if single_file:
+        katex_inline_bundle = _load_katex_inline_bundle(
+            katex_archive=katex_archive, katex_dir=katex_dir
+        )
+        katex_available = katex_inline_bundle is not None
+    else:
+        katex_available = _install_katex_assets(
+            output_dir, katex_archive=katex_archive, katex_dir=katex_dir
+        )
 
     toc_items: list[str] = []
     body_parts: list[str] = []
@@ -1211,12 +1368,7 @@ def render_html(
 
     katex_head = ""
     katex_script = ""
-    if katex_available:
-        katex_head = '<link rel="stylesheet" href="assets/katex/katex.min.css">'
-        katex_script = """
-<script src="assets/katex/katex.min.js"></script>
-<script src="assets/katex/auto-render.min.js"></script>
-<script>
+    katex_render_init = """<script>
 document.addEventListener('DOMContentLoaded', function () {
   if (window.renderMathInElement) {
     renderMathInElement(document.body, {
@@ -1231,6 +1383,24 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 });
 </script>"""
+    if katex_inline_bundle is not None:
+        inlined_css, katex_js, auto_render_js = katex_inline_bundle
+        katex_head = f'<style data-katex="inline">{inlined_css}</style>'
+        ar_tag = (
+            f'\n<script data-katex="auto-render">{auto_render_js}</script>'
+            if auto_render_js
+            else ""
+        )
+        katex_script = (
+            f'\n<script data-katex="katex">{katex_js}</script>{ar_tag}\n{katex_render_init}'
+        )
+    elif katex_available:
+        katex_head = '<link rel="stylesheet" href="assets/katex/katex.min.css">'
+        katex_script = (
+            '\n<script src="assets/katex/katex.min.js"></script>'
+            '\n<script src="assets/katex/auto-render.min.js"></script>\n'
+            + katex_render_init
+        )
 
     html_text = f"""<!doctype html>
 <html lang="{'zh-CN' if zh_first else 'en'}">
@@ -1538,6 +1708,52 @@ def _copy_referenced_assets(
     return missing, image_map
 
 
+def _inline_referenced_images(
+    md_text: str,
+    md_dir: Path,
+    shared_assets_dirs: Iterable[Path] = (),
+) -> tuple[list[str], dict[str, str], list[str]]:
+    """Resolve and base64-encode local/shared images as data URIs for --single-file HTML."""
+    missing: list[str] = []
+    image_map: dict[str, str] = {}
+    extra_warnings: list[str] = []
+    encoded_cache: dict[Path, str] = {}
+    warned_remote: set[str] = set()
+
+    for raw in extract_image_targets(md_text):
+        if raw in image_map:
+            continue
+        kind, resolved = classify_and_resolve_image(
+            raw, md_dir, shared_assets_dirs=shared_assets_dirs
+        )
+        if kind == "remote":
+            normalized = _normalize_url_for_scheme_check(raw).lower()
+            if normalized.startswith(("http://", "https://")) and raw not in warned_remote:
+                warned_remote.add(raw)
+                extra_warnings.append(
+                    f"remote image left external in single-file mode: {raw}"
+                )
+            continue
+        if kind == "missing" or resolved is None:
+            missing.append(raw)
+            continue
+
+        data_uri = encoded_cache.get(resolved)
+        if data_uri is None:
+            mime = _INLINE_IMAGE_MIMES.get(resolved.suffix.lower())
+            if mime is None:
+                supported = ", ".join(sorted(_INLINE_IMAGE_MIMES))
+                raise BilingualError(
+                    f"unsupported local image format for --single-file inlining: {raw} "
+                    f"(supported: {supported})"
+                )
+            encoded = base64.b64encode(resolved.read_bytes()).decode("ascii")
+            data_uri = f"data:{mime};base64,{encoded}"
+            encoded_cache[resolved] = data_uri
+        image_map[raw] = data_uri
+    return missing, image_map, extra_warnings
+
+
 def _load_macros(macros_path: Path | None) -> dict[str, str] | None:
     if macros_path is None:
         return None
@@ -1582,6 +1798,7 @@ def build(
     chrome_no_sandbox: bool = False,
     katex_archive: Path | None = DEFAULT_KATEX_ARCHIVE,
     katex_dir: Path | None = None,
+    single_file: bool = False,
     log_path: Path | None = None,
     strict: bool = False,
 ) -> dict[str, object]:
@@ -1601,18 +1818,45 @@ def build(
         raise BilingualError(f"failed to read source {md}: {exc}") from exc
 
     document = parse_document(text, md)
-    missing, image_map = _copy_referenced_assets(
-        text, md.parent, out_root, shared_assets_dirs=shared_assets_dirs
-    )
-    warnings = [f"missing image: {path}" for path in missing]
+    need_html = "html" in fmt_list or "pdf" in fmt_list
+    need_migrated_md = "md" in fmt_list and out_root != md.parent.resolve()
+
+    md_image_map: dict[str, str] = {}
+    html_image_map: dict[str, str] = {}
+    extra_warnings: list[str] = []
+
+    if single_file:
+        if need_migrated_md:
+            missing, md_image_map = _copy_referenced_assets(
+                text, md.parent, out_root, shared_assets_dirs=shared_assets_dirs
+            )
+            if need_html:
+                _, html_image_map, extra_warnings = _inline_referenced_images(
+                    text, md.parent, shared_assets_dirs=shared_assets_dirs
+                )
+        elif need_html:
+            missing, html_image_map, extra_warnings = _inline_referenced_images(
+                text, md.parent, shared_assets_dirs=shared_assets_dirs
+            )
+        else:
+            missing, md_image_map = _copy_referenced_assets(
+                text, md.parent, out_root, shared_assets_dirs=shared_assets_dirs
+            )
+    else:
+        missing, md_image_map = _copy_referenced_assets(
+            text, md.parent, out_root, shared_assets_dirs=shared_assets_dirs
+        )
+        html_image_map = md_image_map
+
+    warnings = [f"missing image: {path}" for path in missing] + extra_warnings
     if missing and strict:
         raise BilingualError("missing image(s): " + ", ".join(missing))
 
     outputs: dict[str, str] = {}
     if "md" in fmt_list:
-        if out_root != md.parent.resolve():
+        if need_migrated_md:
             target_md = _assert_no_symlink_under(out_root, Path(md.name))
-            rewritten_md = _rewrite_image_paths(text, image_map)
+            rewritten_md = _rewrite_image_paths(text, md_image_map)
             fd, tmp_md = tempfile.mkstemp(prefix=".bilingual-", suffix=".tmp.md", dir=out_root)
             os.close(fd)
             tmp_md_path = Path(tmp_md)
@@ -1628,7 +1872,7 @@ def build(
             outputs["md"] = str(md)
 
     html_path: Path | None = None
-    if "html" in fmt_list or "pdf" in fmt_list:
+    if need_html:
         html_path = render_html(
             document,
             out_root,
@@ -1637,8 +1881,9 @@ def build(
             source_lang=source_lang,
             katex_archive=katex_archive,
             katex_dir=katex_dir,
-            image_map=image_map,
+            image_map=html_image_map,
             macros=macros,
+            single_file=single_file,
         )
         if "html" in fmt_list:
             outputs["html"] = str(html_path)
@@ -1658,6 +1903,7 @@ def build(
         "built_at": datetime.now(timezone.utc).isoformat(),
         "source": str(md),
         "output_dir": str(out),
+        "single_file": bool(single_file),
         "sections": len(document.sections),
         "pairs": len(document.pairs),
         "english_words": sum(len(pair.en.split()) for pair in document.pairs),
@@ -1741,6 +1987,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip embedding local KaTeX assets",
     )
     parser.add_argument(
+        "--single-file",
+        action="store_true",
+        help="Embed all local/shared raster images and KaTeX CSS/JS/fonts directly into a standalone single-file HTML",
+    )
+    parser.add_argument(
         "--log-path",
         type=Path,
         help="Optional path to write a JSON build log",
@@ -1774,6 +2025,7 @@ def main(argv: list[str] | None = None) -> int:
             chrome_no_sandbox=args.chrome_no_sandbox,
             katex_archive=None if args.no_katex else args.katex_archive,
             katex_dir=None if args.no_katex else args.katex_dir,
+            single_file=args.single_file,
             log_path=args.log_path,
             strict=args.strict,
         )

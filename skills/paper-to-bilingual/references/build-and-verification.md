@@ -16,6 +16,10 @@ python3 -I -B "${SKILL_DIR:?}/scripts/build_bilingual.py" "${SOURCE:?}" \
 # 同时构建 A4 打印版 PDF（需本机 Chrome/Chromium/Edge/Brave）
 python3 -I -B "${SKILL_DIR:?}/scripts/build_bilingual.py" "${SOURCE:?}" \
   --output-dir "${OUT_DIR:?}" --formats md,html,pdf --layout split
+
+# 构建真正单文件可分享 HTML（内嵌所有光栅插图与 KaTeX CSS/JS/woff2 字体，不生成 assets/）
+python3 -I -B "${SKILL_DIR:?}/scripts/build_bilingual.py" "${SOURCE:?}" \
+  --output-dir "${OUT_DIR:?}" --formats html --single-file
 ```
 
 - `input`：可直接传 `.md` 文件路径，或传包含 `bilingual.md` 的目录。产物按 `<stem>.html` / `<stem>.pdf` 命名。
@@ -26,6 +30,7 @@ python3 -I -B "${SKILL_DIR:?}/scripts/build_bilingual.py" "${SOURCE:?}" \
 - `--shared-assets-dir DIR`：可重复指定。位于该目录内的本地图片保留相对路径引用，其余本地图片一律复制到 `<output_dir>/assets/`（重名冲突使用源路径 SHA-256 前 8 位确定性去重）。
 - `--macros FILE`：显式传入 JSON 宏映射文件；未传入时零宏侵入。
 - `--katex-archive FILE` / `--katex-dir DIR` / `--no-katex`：默认从随包归档 `assets/katex-0.16.22.tar.gz` 安全解包（校验成员类型、拦截 `..` 路径穿越与软链逃逸）到 `<output_dir>/assets/katex/`；开启 `--no-katex` 时跳过公式前端资源。
+- `--single-file`：生成全内嵌单文件离线 HTML（零 `assets/` 目录依赖，可直接单文件发送分享）。本地及 `--shared-assets-dir` 内的光栅插图（`png`/`jpg`/`jpeg`/`gif`/`webp`/`avif`）全部编码为 `data:image/...;base64,...` 内嵌；KaTeX CSS、JS 与 `woff2` 数学字体直接从归档或 `--katex-dir` 读入内存内嵌（同等校验路径穿越与软链），不向 `<output_dir>/assets/katex/` 写盘。仅构建 `--formats html` 或 `html,pdf` 时不创建任何 `assets/` 目录；若跨目录同时输出 `md` 格式，则仍为迁移 `.md` 复制本地插图以保持 Markdown 相对链接有效，HTML 本身保持全内嵌。遇不支持内嵌的本地图片格式（如 SVG）立即报错；外部 HTTP(S) 图片链接保持外链并在构建结果 `warnings` 中提示。
 - `--chrome PATH`：显式指定浏览器路径（也可通过环境变量 `CHROME` 指定）。默认保持浏览器沙箱开启且不开启 `--allow-file-access-from-files`；仅在受限容器环境明确需要时可附加 `--chrome-no-sandbox`。
 - `--log-path FILE`：可选写入结构化 JSON 构建日志（不传时不产生额外日志文件；拒绝覆盖软链目标）。
 - `--strict`：存在缺失本地图片时立即返回 Exit 1（路径越界、禁用协议或输出目录内软链在任何模式下均直接报错并拒绝写入）。
@@ -48,6 +53,10 @@ python3 -I -B "${SKILL_DIR:?}/scripts/build_bilingual.py" "${SOURCE:?}" \
 ```sh
 python3 -I -B "${SKILL_DIR:?}/scripts/check_bilingual.py" "${SOURCE:?}" \
   --output-dir "${OUT_DIR:?}" --artifacts --formats html,pdf --json --strict
+
+# 额外核验单文件 HTML 无任何外部样式、脚本、字体或本地图片相对路径依赖
+python3 -I -B "${SKILL_DIR:?}/scripts/check_bilingual.py" "${SOURCE:?}" \
+  --output-dir "${OUT_DIR:?}" --artifacts --formats html --single-file --strict
 ```
 
 ### 1. 退出码契约
@@ -64,6 +73,7 @@ python3 -I -B "${SKILL_DIR:?}/scripts/check_bilingual.py" "${SOURCE:?}" \
 | **Error** | 占位符残留 | 块内非代码区出现 `TODO`、`TBD`、`待翻译`、`待补`、`[translation]`、`[中文]`、`Lorem ipsum`、`〈...〉` |
 | **Error** | 图片、协议与越界 | 本地相对图片缺失、绝对路径、`..`/百分号编码越界、父/叶软链逃逸源目录与显式 `--shared-assets-dir`，或使用禁用图片 URL 协议 |
 | **Error** | 产物缺失（`--artifacts`） | `--formats` 指定的 `.md` / `.html` / `.pdf` 缺失或文件为空 |
+| **Error** | 单文件依赖残留（`--single-file`） | 配合 `--artifacts` 检查 HTML 时存在外部 `<link>` / `<script src>` / 非 `data:` CSS `url()` 或未内嵌的本地 `<img src>`（外部 HTTP(S) 图记为 Warning） |
 | **Warning** | 元信息与标题 | 缺 `title_en`/`title_zh`、无标题节、空节、标题缺少中文半边、语言块内嵌套 Markdown 标题 |
 | **Warning** | 中文正文过短启发式 | 自动排除代码块、公式、图片与 `References`/`参考文献` 节后，英文正文 $\ge 15$ 词且中文 CJK 字符过少 |
 

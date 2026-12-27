@@ -12,13 +12,14 @@ Exit codes
 Usage
 -----
     python3 scripts/check_bilingual.py <input.md | dir>
-        [--output-dir DIR] [--formats html,pdf] [--artifacts]
+        [--output-dir DIR] [--formats html,pdf] [--artifacts] [--single-file]
         [--shared-assets-dir DIR ...] [--json] [--strict]
 """
 
 from __future__ import annotations
 
 import argparse
+from html.parser import HTMLParser
 import json
 import re
 import shutil
@@ -51,6 +52,72 @@ _MATH_STRIP_RE = re.compile(
     r"(?<!\\)\$\$.+?(?<!\\)\$\$|\\\[.+?\\\]|(?<!\\)\$(?!\$)[^\n$]+?(?<!\\)\$|\\\(.+?\\\)",
     re.DOTALL,
 )
+_CSS_URL_RE = re.compile(r"url\(\s*['\"]?([^)'\"\s]+)['\"]?\s*\)", re.IGNORECASE)
+
+
+class _SingleFileHtmlInspector(HTMLParser):
+    """Read-only HTML inspector verifying zero external stylesheet/script/font/local-image links."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.errors: list[str] = []
+        self.warnings: list[str] = []
+        self._in_style = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_l = tag.lower()
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+        if tag_l == "style":
+            self._in_style = True
+            return
+        if tag_l == "link":
+            href = attr_map.get("href", "").strip()
+            rel = attr_map.get("rel", "").lower()
+            if href and ("stylesheet" in rel or not href.startswith("#")):
+                self.errors.append(f"single-file HTML has external <link> reference: {href}")
+        elif tag_l == "script":
+            src = attr_map.get("src", "").strip()
+            if src:
+                self.errors.append(f"single-file HTML has external <script> reference: {src}")
+        elif tag_l == "img":
+            src = attr_map.get("src", "").strip()
+            if not src:
+                self.errors.append("single-file HTML has empty <img src>")
+            elif src.lower().startswith("data:image/"):
+                pass
+            elif src.lower().startswith(("http://", "https://")):
+                self.warnings.append(
+                    f"single-file HTML retains external remote image URL: {src}"
+                )
+            else:
+                self.errors.append(
+                    f"single-file HTML has non-inlined local image reference: {src}"
+                )
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "style":
+            self._in_style = False
+
+    def handle_data(self, data: str) -> None:
+        if not self._in_style:
+            return
+        for match in _CSS_URL_RE.finditer(data):
+            target = match.group(1).strip()
+            if not target.lower().startswith("data:") and not target.startswith("#"):
+                self.errors.append(
+                    f"single-file HTML has external CSS url() reference: {target}"
+                )
+
+
+def _check_single_file_html(html_path: Path) -> tuple[list[str], list[str]]:
+    try:
+        content = html_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return [f"failed to read HTML artifact {html_path}: {exc}"], []
+    inspector = _SingleFileHtmlInspector()
+    inspector.feed(content)
+    inspector.close()
+    return inspector.errors, inspector.warnings
 
 
 class _CliArgumentError(Exception):
@@ -116,6 +183,7 @@ def check(
     output_dir: Path | None = None,
     formats: Iterable[str] = ("html", "pdf"),
     shared_assets_dirs: Iterable[Path] = (),
+    single_file: bool = False,
 ) -> tuple[list[str], list[str], dict[str, object]]:
     """Run all read-only structural and optional artifact checks."""
     errors: list[str] = []
@@ -214,6 +282,11 @@ def check(
                 errors.append(f"requested artifact missing or empty: {path}")
                 continue
             artifacts_info[filename] = path.stat().st_size
+            if fmt == "html" and single_file:
+                sf_errors, sf_warnings = _check_single_file_html(path)
+                errors.extend(sf_errors)
+                warnings.extend(sf_warnings)
+                artifacts_info["single_file_verified"] = len(sf_errors) == 0
             if fmt == "pdf":
                 pages = _pdf_pages(path)
                 if pages is not None:
@@ -257,6 +330,11 @@ def build_parser() -> _JsonFriendlyParser:
         "--artifacts",
         action="store_true",
         help="Verify requested built artifacts exist and are nonempty (errors if missing)",
+    )
+    parser.add_argument(
+        "--single-file",
+        action="store_true",
+        help="With --artifacts and html format, verify the built HTML has no external CSS/JS/font/local-image links",
     )
     parser.add_argument(
         "--shared-assets-dir",
@@ -350,6 +428,7 @@ def main(argv: list[str] | None = None) -> int:
         output_dir=args.output_dir,
         formats=fmt_list,
         shared_assets_dirs=args.shared_assets_dir,
+        single_file=args.single_file,
     )
     if args.strict and warnings:
         errors.extend(f"strict: {warning}" for warning in warnings)

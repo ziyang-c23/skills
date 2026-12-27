@@ -835,6 +835,417 @@ This is a genuinely long English academic paragraph with well over fifteen plain
             self.assertEqual(c_data["errors"], 0)
             self.assertEqual(c_data["warnings"], 0)
 
+    def test_single_file_html_embeds_images_and_katex_without_assets_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src_dir = root / "paper"
+            (src_dir / "figs").mkdir(parents=True)
+            shared_dir = root / "shared-figs"
+            shared_dir.mkdir(parents=True)
+            (src_dir / "figs" / "chart.png").write_bytes(TINY_PNG)
+            (shared_dir / "overview.png").write_bytes(TINY_PNG + b"\x01")
+
+            source_md = src_dir / "standalone.md"
+            source_md.write_text(
+                "---\n"
+                "title_en: Single-File Standalone Test\n"
+                "title_zh: 单文件独立版测试\n"
+                "source_lang: en\n"
+                "layout: split\n"
+                "---\n\n"
+                "## 1. Formula and Figures / 1. 公式与插图\n\n"
+                "<!-- EN -->\n"
+                "Inline equation $E = mc^2$ and display math:\n\n"
+                "$$\\sum_{i=1}^{n} x_i = 1$$\n\n"
+                "<!-- ZH -->\n"
+                "行内公式 $E = mc^2$ 与独立公式：\n\n"
+                "$$\\sum_{i=1}^{n} x_i = 1$$\n\n"
+                "<!-- EN -->\n"
+                "![Overview](../shared-figs/overview.png)\n\n"
+                "*Figure 1: Shared overview figure.*\n\n"
+                "<!-- ZH -->\n"
+                "![总览](../shared-figs/overview.png)\n\n"
+                "*图 1：共享目录中的总览插图。*\n\n"
+                "<!-- EN -->\n"
+                "Inline chart ![Chart](figs/chart.png) in prose.\n\n"
+                "<!-- ZH -->\n"
+                "正文内嵌图表 ![图表](figs/chart.png) 示意。\n",
+                encoding="utf-8",
+            )
+
+            out_sf = root / "out-single"
+            res_sf = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(source_md),
+                    "--output-dir",
+                    str(out_sf),
+                    "--formats",
+                    "html",
+                    "--shared-assets-dir",
+                    str(shared_dir),
+                    "--single-file",
+                    "--strict",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_sf.returncode, 0, msg=res_sf.stderr)
+            payload = json.loads(res_sf.stdout)
+            self.assertTrue(payload["single_file"])
+
+            html_path = out_sf / "standalone.html"
+            self.assertTrue(html_path.is_file())
+            self.assertFalse((out_sf / "assets").exists())
+
+            html_text = html_path.read_text(encoding="utf-8")
+            self.assertIn('<style data-katex="inline">', html_text)
+            self.assertIn('<script data-katex="katex">', html_text)
+            self.assertIn('<script data-katex="auto-render">', html_text)
+            self.assertIn("data:font/woff2;base64,", html_text)
+            self.assertIn("data:image/png;base64,", html_text)
+            self.assertIn('class="bilingual-figure"', html_text)
+            self.assertNotIn("assets/katex", html_text)
+            self.assertNotIn("url(fonts/", html_text)
+            self.assertNotIn("overview.png", html_text)
+            self.assertNotIn("chart.png", html_text)
+
+            # Copying ONLY the HTML file into an isolated empty directory passes --single-file check.
+            isolated = root / "isolated-share"
+            isolated.mkdir()
+            shutil.copy2(html_path, isolated / html_path.name)
+            chk_sf = _run_py(
+                CHECK_SCRIPT,
+                [
+                    str(source_md),
+                    "--output-dir",
+                    str(isolated),
+                    "--artifacts",
+                    "--formats",
+                    "html",
+                    "--shared-assets-dir",
+                    str(shared_dir),
+                    "--single-file",
+                    "--strict",
+                    "--json",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(chk_sf.returncode, 0, msg=chk_sf.stdout + chk_sf.stderr)
+            chk_data = json.loads(chk_sf.stdout)
+            self.assertEqual(chk_data["status"], "ok")
+            self.assertTrue(chk_data["artifacts"]["single_file_verified"])
+
+            # A regular (non-single-file) HTML build MUST fail check_bilingual --single-file.
+            out_dir_bundle = root / "out-bundle"
+            res_bundle = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(source_md),
+                    "--output-dir",
+                    str(out_dir_bundle),
+                    "--formats",
+                    "html",
+                    "--shared-assets-dir",
+                    str(shared_dir),
+                    "--strict",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_bundle.returncode, 0, msg=res_bundle.stderr)
+            chk_fail = _run_py(
+                CHECK_SCRIPT,
+                [
+                    str(source_md),
+                    "--output-dir",
+                    str(out_dir_bundle),
+                    "--artifacts",
+                    "--formats",
+                    "html",
+                    "--shared-assets-dir",
+                    str(shared_dir),
+                    "--single-file",
+                    "--json",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(chk_fail.returncode, 1)
+            fail_data = json.loads(chk_fail.stdout)
+            self.assertFalse(fail_data["artifacts"]["single_file_verified"])
+            self.assertTrue(
+                any("external <link>" in msg for msg in fail_data["error_messages"])
+            )
+            self.assertTrue(
+                any("non-inlined local image" in msg for msg in fail_data["error_messages"])
+            )
+
+    def test_single_file_md_migration_custom_katex_and_security_guards(self) -> None:
+        import io
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src_dir = root / "src"
+            src_dir.mkdir()
+            (src_dir / "fig.png").write_bytes(TINY_PNG)
+            src_md = src_dir / "paper.md"
+            src_md.write_text(
+                "---\n"
+                "title_en: Migration & Guards\n"
+                "title_zh: 迁移与安全测试\n"
+                "---\n\n"
+                "## 1. Section / 1. 章节\n\n"
+                "<!-- EN -->\n"
+                "![Fig](fig.png)\n\n"
+                "*Figure 1: Sample.*\n\n"
+                "<!-- ZH -->\n"
+                "![图](fig.png)\n\n"
+                "*图 1：示例。*\n",
+                encoding="utf-8",
+            )
+
+            # 1. md,html + --single-file: migrated .md keeps relative assets/ link, HTML is fully inlined, no assets/katex.
+            out_mig = root / "out-mig"
+            res_mig = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(src_md),
+                    "--output-dir",
+                    str(out_mig),
+                    "--formats",
+                    "md,html",
+                    "--single-file",
+                    "--strict",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_mig.returncode, 0, msg=res_mig.stderr)
+            self.assertTrue((out_mig / "assets" / "fig.png").is_file())
+            self.assertFalse((out_mig / "assets" / "katex").exists())
+            migrated_md_text = (out_mig / "paper.md").read_text(encoding="utf-8")
+            self.assertIn("assets/fig.png", migrated_md_text)
+            self.assertNotIn("data:image/", migrated_md_text)
+            chk_mig = _run_py(
+                CHECK_SCRIPT,
+                [
+                    str(out_mig / "paper.md"),
+                    "--output-dir",
+                    str(out_mig),
+                    "--artifacts",
+                    "--formats",
+                    "md,html",
+                    "--single-file",
+                    "--strict",
+                    "--json",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(chk_mig.returncode, 0, msg=chk_mig.stdout + chk_mig.stderr)
+
+            # 2. Custom --katex-dir with woff2 + woff fallback + closing tag sequence escaping.
+            custom_katex = root / "custom-katex"
+            (custom_katex / "fonts").mkdir(parents=True)
+            (custom_katex / "fonts" / "Test.woff2").write_bytes(b"wOF2mock")
+            (custom_katex / "fonts" / "Test.woff").write_bytes(b"wOFFmock")
+            (custom_katex / "katex.min.css").write_text(
+                '@font-face{font-family:Test;src:url(fonts/Test.woff2) format("woff2"),'
+                'url(fonts/Test.woff) format("woff"),url(fonts/Missing.ttf) format("truetype")}'
+                "/* </style> */",
+                encoding="utf-8",
+            )
+            (custom_katex / "katex.min.js").write_text(
+                '/* </script> */ window.katex = {};', encoding="utf-8"
+            )
+            out_custom = root / "out-custom"
+            res_custom = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(src_md),
+                    "--output-dir",
+                    str(out_custom),
+                    "--formats",
+                    "html",
+                    "--katex-dir",
+                    str(custom_katex),
+                    "--single-file",
+                    "--strict",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_custom.returncode, 0, msg=res_custom.stderr)
+            custom_html = (out_custom / "paper.html").read_text(encoding="utf-8")
+            self.assertIn("data:font/woff2;base64,", custom_html)
+            self.assertNotIn("data:font/woff;base64,", custom_html)
+            self.assertNotIn("Missing.ttf", custom_html)
+            self.assertIn(r"<\/style>", custom_html)
+            self.assertIn(r"<\/script>", custom_html)
+            self.assertEqual(
+                _run_py(
+                    CHECK_SCRIPT,
+                    [
+                        str(src_md),
+                        "--output-dir",
+                        str(out_custom),
+                        "--artifacts",
+                        "--formats",
+                        "html",
+                        "--single-file",
+                        "--strict",
+                    ],
+                    cwd=root,
+                ).returncode,
+                0,
+            )
+
+            # 3. --no-katex + --single-file still inlines images cleanly.
+            out_nokatex = root / "out-nokatex"
+            res_nk = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(src_md),
+                    "--output-dir",
+                    str(out_nokatex),
+                    "--formats",
+                    "html",
+                    "--no-katex",
+                    "--single-file",
+                    "--strict",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_nk.returncode, 0, msg=res_nk.stderr)
+            nk_html = (out_nokatex / "paper.html").read_text(encoding="utf-8")
+            self.assertNotIn("data-katex", nk_html)
+            self.assertIn("data:image/png;base64,", nk_html)
+
+            # 4. Unsupported local image format (SVG) is rejected in --single-file mode.
+            (src_dir / "diagram.svg").write_text("<svg></svg>", encoding="utf-8")
+            svg_md = src_dir / "svg.md"
+            svg_md.write_text(
+                "---\ntitle_en: SVG\ntitle_zh: 矢量图\n---\n\n## 1. A / 1. 甲\n\n"
+                "<!-- EN -->\n![s](diagram.svg)\n\n<!-- ZH -->\n![图](diagram.svg)\n",
+                encoding="utf-8",
+            )
+            res_svg = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(svg_md),
+                    "--output-dir",
+                    str(root / "out-svg"),
+                    "--formats",
+                    "html",
+                    "--single-file",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_svg.returncode, 1)
+            self.assertIn("unsupported local image format", res_svg.stderr)
+
+            # 5. Malicious KaTeX archive traversal is still rejected in --single-file mode.
+            bad_tar = root / "bad-katex.tar.gz"
+            with tarfile.open(bad_tar, "w:gz") as tf:
+                ti = tarfile.TarInfo("katex/../../evil.js")
+                data = b"bad"
+                ti.size = len(data)
+                tf.addfile(ti, io.BytesIO(data))
+            res_bad_tar = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(src_md),
+                    "--output-dir",
+                    str(root / "out-badtar"),
+                    "--formats",
+                    "html",
+                    "--katex-archive",
+                    str(bad_tar),
+                    "--single-file",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_bad_tar.returncode, 1)
+
+            # 6. Symlink inside --katex-dir is rejected in --single-file mode.
+            sym_katex = root / "sym-katex"
+            sym_katex.mkdir()
+            (sym_katex / "katex.min.css").write_text("", encoding="utf-8")
+            (sym_katex / "katex.min.js").write_text("", encoding="utf-8")
+            os.symlink(src_md, sym_katex / "leak.txt")
+            res_sym_k = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(src_md),
+                    "--output-dir",
+                    str(root / "out-symk"),
+                    "--formats",
+                    "html",
+                    "--katex-dir",
+                    str(sym_katex),
+                    "--single-file",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_sym_k.returncode, 1)
+            self.assertIn("symlink", res_sym_k.stderr.lower())
+
+            # 7. Remote HTTP(S) image emits a warning in --single-file build and strict check.
+            remote_md = src_dir / "remote.md"
+            remote_md.write_text(
+                "---\ntitle_en: Remote\ntitle_zh: 外链图\n---\n\n## 1. A / 1. 甲\n\n"
+                "<!-- EN -->\n![r](https://example.org/fig.png)\n\n"
+                "<!-- ZH -->\n![图](https://example.org/fig.png)\n",
+                encoding="utf-8",
+            )
+            out_remote = root / "out-remote"
+            res_rem = _run_py(
+                BUILD_SCRIPT,
+                [
+                    str(remote_md),
+                    "--output-dir",
+                    str(out_remote),
+                    "--formats",
+                    "html",
+                    "--single-file",
+                ],
+                cwd=root,
+            )
+            self.assertEqual(res_rem.returncode, 0, msg=res_rem.stderr)
+            rem_payload = json.loads(res_rem.stdout)
+            self.assertTrue(
+                any("remote image left external" in w for w in rem_payload["warnings"])
+            )
+            # Non-strict check passes; strict check flags the remote image warning.
+            self.assertEqual(
+                _run_py(
+                    CHECK_SCRIPT,
+                    [
+                        str(remote_md),
+                        "--output-dir",
+                        str(out_remote),
+                        "--artifacts",
+                        "--formats",
+                        "html",
+                        "--single-file",
+                    ],
+                    cwd=root,
+                ).returncode,
+                0,
+            )
+            self.assertEqual(
+                _run_py(
+                    CHECK_SCRIPT,
+                    [
+                        str(remote_md),
+                        "--output-dir",
+                        str(out_remote),
+                        "--artifacts",
+                        "--formats",
+                        "html",
+                        "--single-file",
+                        "--strict",
+                    ],
+                    cwd=root,
+                ).returncode,
+                1,
+            )
+
 
 class TestPackageIntegrityAndStandalone(unittest.TestCase):
     def test_skill_frontmatter_budget_and_openai_yaml(self) -> None:

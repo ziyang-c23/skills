@@ -49,7 +49,7 @@ Original paragraph with $E = mc^2$ and citation [1].
 - **插图与疑点诚实标注**：本地图默认整理至 `<output_dir>/assets/`，同图配对自动合并为通栏 `<figure class="bilingual-figure">` 配双语图注；无法恢复的图写配对缺失说明（绝不编造图片）；原文歧义或 OCR 损毁在译文块末另起 `> 译注：...` 标明位置。
 
 ### 3. 离线构建与质量门禁
-- 构建器内置样式 [style.css](./assets/style.css) 与离线数学包 [katex-0.16.22.tar.gz](./assets/katex-0.16.22.tar.gz)，无需外网即可完整渲染数学公式与双栏/堆叠/A4 打印版面。
+- 构建器内置样式 [style.css](./assets/style.css) 与离线数学包 [katex-0.16.22.tar.gz](./assets/katex-0.16.22.tar.gz)，无需外网即可完整渲染数学公式与双栏/堆叠/A4 打印版面；需直接分享单个 `.html` 文件时传入 `--single-file`，一键将本地/共享光栅插图与 KaTeX CSS/JS/`woff2` 字体全部内嵌。
 - 交付前须满足：无未配对/空块/残留占位符、无断图与越界路径、`check_bilingual.py` 返回 `0`，且已按可用工具抽查 HTML/PDF 版面。
 
 ## 按需查阅路由
@@ -68,16 +68,16 @@ Original paragraph with $E = mc^2$ and citation [1].
 随包脚本 [build_bilingual.py](./scripts/build_bilingual.py) 与 [check_bilingual.py](./scripts/check_bilingual.py) 均仅依赖 **Python 3.11+ 标准库**（零第三方包、无需虚拟环境、兼容任意非 Git 目录与无 `TMPDIR` 环境）。执行前将 `SKILL_DIR` 设为本技能绝对路径，`SOURCE` 设为成对 `.md` 或所在目录，`OUT_DIR` 设为目标输出目录：
 
 ```sh
-# 构建 Markdown 与离线 HTML（默认；需要 PDF 时传 --formats md,html,pdf）
+# 构建 Markdown 与离线 HTML（默认；需要 PDF 时传 --formats md,html,pdf；单文件分享加 --single-file）
 python3 -I -B "${SKILL_DIR:?}/scripts/build_bilingual.py" "${SOURCE:?}" \
   --output-dir "${OUT_DIR:?}" --formats md,html
 
-# 只读结构与产物校验（缺失或空产物直接判 Error）
+# 只读结构与产物校验（缺失或空产物直接判 Error；校验单文件 HTML 时加 --single-file）
 python3 -I -B "${SKILL_DIR:?}/scripts/check_bilingual.py" "${SOURCE:?}" \
   --output-dir "${OUT_DIR:?}" --artifacts --formats html --strict
 ```
 
-- **常用选项**：`--layout split|stacked`、`--source-lang en|zh`、`--shared-assets-dir DIR`（可重复，保留外部共享图相对引用）、`--macros FILE`（显式自定义宏 JSON）、`--chrome PATH`、`--no-katex`、`--log-path FILE`、`--json`。
+- **常用选项**：`--single-file`（全内嵌单文件 HTML，无外部 `assets/` 依赖）、`--layout split|stacked`、`--source-lang en|zh`、`--shared-assets-dir DIR`（可重复，保留外部共享图相对引用）、`--macros FILE`（显式自定义宏 JSON）、`--chrome PATH`、`--no-katex`、`--log-path FILE`、`--json`。
 - **PDF 降级契约**：无 Chrome/Chromium 时，仅请求 `--formats md,html` 正常返回 Exit 0；请求含 `pdf` 则返回非零退出码并明确告知 PDF 未生成。
 - **校验退出码**：`0` 通过；`1` 存在解析/配对/占位符/断图/越界路径或软链/缺失产物错误（`--strict` 下含警告）；`2` 参数无效、文件不可读或非合法 UTF-8（`--json` 下亦输出合法 JSON）。
 - **核验边界**：脚本 `OK` 仅验证结构、链接与产物存在，**不替代**逐段语义复核、数值核对与 HTML/PDF 视觉抽查；无 Python 环境时按同清单手工核对并明示未跑脚本。
